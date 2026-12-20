@@ -1941,11 +1941,11 @@ public class MaterialGramSettingsActivity extends BaseFragment {
     private static final int ROW_INPUT_INFO = 22;
     private static final int ROW_PRIVACY_TOGGLE = 30;
     private static final int ROW_PRIVACY_INFO = 31;
-    private static final int ROW_AMOLED_TOGGLE = 80;
-    private static final int ROW_AMOLED_INFO = 81;
-    private static final int ROW_STICKER_SIZE = 90;
-    private static final int ROW_STICKER_INFO = 91;
-    private static final int ROW_SEEK_DURATION = 92;
+    private static final int ROW_AMOLED_TOGGLE = 150;
+    private static final int ROW_AMOLED_INFO = 151;
+    private static final int ROW_STICKER_SIZE = 152;
+    private static final int ROW_STICKER_INFO = 153;
+    private static final int ROW_SEEK_DURATION = 154;
 
     private final int page;
     private final ArrayList<Integer> rows = new ArrayList<>();
