@@ -2192,7 +2192,7 @@ public class MaterialGramSettingsActivity extends BaseFragment {
             final int id = rows.get(position);
             return id == ROW_NAV_TOGGLE || id == ROW_INPUT_TOGGLE || id == ROW_VOICE_TOGGLE || id == ROW_PRIVACY_TOGGLE
                     || id == ROW_HIDE_FAB || id == ROW_HIDE_STORIES || id == ROW_MINI_AVATARS || id == ROW_HIDE_SENDAS || id == ROW_NO_TAIL || id == ROW_HIDE_SHARE || id == ROW_AMOLED_TOGGLE
-                    || id == ROW_FULL_NUMBERS || id == ROW_SECONDS_TIME || id == ROW_NO_NOTIF_DELAY || id == ROW_SEEK_DURATION || id == ROW_CAT_MAIN || id == ROW_CAT_CHATLIST || id == ROW_CAT_APPEARANCE || id == ROW_CAT_CHATS || id == ROW_CAT_PRIVACY || id == ROW_LINK_SOURCE;
+                    || id == ROW_FULL_NUMBERS || id == ROW_SECONDS_TIME || id == ROW_NO_NOTIF_DELAY || id == ROW_CAT_MAIN || id == ROW_SEEK_DURATION || id == ROW_CAT_CHATLIST || id == ROW_CAT_APPEARANCE || id == ROW_CAT_CHATS || id == ROW_CAT_PRIVACY || id == ROW_LINK_SOURCE;
         }
 
         @NonNull
@@ -2345,10 +2345,10 @@ public class MaterialGramSettingsActivity extends BaseFragment {
                 case ROW_HIDE_SENDAS:
                 case ROW_NO_TAIL:
                 case ROW_HIDE_SHARE:
+                case ROW_AMOLED_TOGGLE:
                 case ROW_FULL_NUMBERS:
                 case ROW_SECONDS_TIME:
                 case ROW_NO_NOTIF_DELAY:
-                case ROW_AMOLED_TOGGLE:
                     return TYPE_TOGGLE;
                 case ROW_AVATAR_SHAPES: return TYPE_SHAPES;
                 case ROW_STICKER_SIZE: return TYPE_SLIDER;
