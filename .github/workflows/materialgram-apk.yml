@@ -7,6 +7,7 @@ on:
       - main
     paths:
       - 'tools/prepare_materialgram_upstream.py'
+      - 'tools/mata_plugins.py'
       - '.github/workflows/materialgram-apk.yml'
 
 permissions:
@@ -31,6 +32,11 @@ jobs:
 
       - name: Apply MaterialGram branding and private API configuration
         run: python3 tools/prepare_materialgram_upstream.py
+
+      - name: Set up Python for plugins (Chaquopy)
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
 
       - name: Set up Java
         uses: actions/setup-java@v4

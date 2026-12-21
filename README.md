@@ -1,6 +1,6 @@
-# MaterialGram
+# MataGram
 
-MaterialGram is an unofficial Android client project based on the open-source Telegram Android codebase. The real client source is pinned under `upstream/Telegram-Android`; the separate root `app/` module is only a small Compose UI prototype.
+MataGram is an unofficial Android client project based on the open-source Telegram Android codebase. The real client source is pinned under `upstream/Telegram-Android`; the separate root `app/` module is only a small Compose UI prototype.
 
 ## Build the real Android client
 
@@ -11,7 +11,7 @@ The **MaterialGram Telegram APK** workflow builds the actual upstream Android ap
 
 Do not paste these values into chat, commit them, or place them in a source file. Add them in GitHub: **Settings → Secrets and variables → Actions → New repository secret**.
 
-Then open **Actions → MaterialGram Telegram APK → Run workflow**. The workflow checks out the pinned Telegram source and its submodules, applies MaterialGram branding, and builds the `AfatDebug` APK. The artifact is named `MaterialGram-Android-debug`.
+Then open **Actions → MaterialGram Telegram APK → Run workflow**. The workflow checks out the pinned Telegram source and its submodules, applies MataGram branding, and builds the `AfatDebug` APK. The artifact is named `MaterialGram-Android-debug`.
 
 Optional: add `MATERIALGRAM_GOOGLE_SERVICES_JSON_BASE64` containing your own base64-encoded Firebase `google-services.json` for Firebase push notifications. Without it, the APK can still be built, but Firebase push notifications are not configured. Google Maps credentials are also intentionally not copied from the upstream app.
 
@@ -30,11 +30,11 @@ Optional: add `MATERIALGRAM_GOOGLE_SERVICES_JSON_BASE64` containing your own bas
 
 ## Status
 - [x] Pin Telegram Android source as a real Git submodule
-- [x] Add a reproducible MaterialGram branding/configuration step
+- [x] Add a reproducible MataGram branding/configuration step
 - [x] Add a workflow for building the real upstream Android app
 - [ ] Complete the first successful upstream APK build
 - [ ] Install and verify login, chat sync, calls, media, and notifications on a device
 - [ ] Continue adapting the UI to Material You
 
 ## License and attribution
-Telegram Android upstream is GPL-2.0. Keep its copyright notices and license, and publish corresponding source modifications when distributing builds. MaterialGram is unofficial and is not affiliated with Telegram.
+Telegram Android upstream is GPL-2.0. Keep its copyright notices and license, and publish corresponding source modifications when distributing builds. MataGram is unofficial and is not affiliated with Telegram.

@@ -12,5 +12,5 @@ dependencyResolutionManagement {
         mavenCentral()
     }
 }
-rootProject.name = "MaterialGram"
+rootProject.name = "MataGram"
 include(":app")

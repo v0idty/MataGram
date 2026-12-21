@@ -99,7 +99,7 @@ def patch_materialgram_features() -> None:
            even_odd=False)
     # MaterialGram paper plane (same shape as the app icon, without its background)
     vector("mg_icon_main",
-           "M18.4,47.3L84.1,19.6C88.3,17.9 92.1,21.7 90.4,25.9L63.2,89.5C61.4,93.7 55.4,94 53.2,89.9L41.4,68.4L20.2,56.8C16.1,54.6 14.2,49.1 18.4,47.3Z",
+           "M18.9,38L79.1,17.5C85.2,15.4 91.1,21.2 89,27.3L68.6,87.6C66.6,93.6 58.5,94.3 55.8,88.6C47,68.7 37.9,58.2 18.9,51.2C12.4,48.7 12.6,40 18.9,38Z",
            viewport=108, even_odd=False)
 
     settings_helper = ui_root / "MaterialGramSettings.java"
@@ -1803,7 +1803,7 @@ public class MaterialGramHubHeaderCell extends FrameLayout {
         nameView = new TextView(context);
         nameView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 26);
         nameView.setTypeface(AndroidUtilities.bold());
-        nameView.setText("MaterialGram");
+        nameView.setText("MataGram");
         addView(nameView, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.TOP | Gravity.CENTER_HORIZONTAL, 0, 128, 0, 0));
 
         versionView = new TextView(context);
@@ -2911,10 +2911,10 @@ public interface MainTabsActivityController {
     strings_path = UPSTREAM / "TMessagesProj" / "src" / "main" / "res" / "values" / "strings.xml"
     strings = read_text(strings_path)
     additions = [
-        ('MaterialGramSettings', 'Настройки MaterialGram'),
-        ('MaterialGramSettingsInfo', 'Дополнительные настройки интерфейса MaterialGram'),
+        ('MaterialGramSettings', 'Настройки MataGram'),
+        ('MaterialGramSettingsInfo', 'Дополнительные настройки интерфейса MataGram'),
         ('MaterialGramNavigationHeader', 'Нижняя панель навигации'),
-        ('MaterialGramNavigationEnabled', 'Включить панель MaterialGram'),
+        ('MaterialGramNavigationEnabled', 'Включить панель MataGram'),
         ('MaterialGramNavigationInfo', 'Капсула с кнопкой поиска. При прокрутке чатов вниз она сворачивается до одной вкладки, при прокрутке вверх раскрывается. Если выключить, остаётся обычная панель Telegram.'),
         ('MaterialGramAvatarsHeader', 'Аватарки и иконки'),
         ('MaterialGramAvatarShapeTitle', 'Аватарки чатов'),
@@ -3965,7 +3965,7 @@ public final class MaterialGramBadges {
                 if (clicked) {
                     new AlertDialog.Builder(cell.getContext())
                         .setTitle("Молоток разработчика")
-                        .setMessage("Этот значок показывает, что пользователь участвует в разработке MaterialGram.")
+                        .setMessage("Этот значок показывает, что пользователь участвует в разработке MataGram.")
                         .setPositiveButton("Понятно", null)
                         .show();
                 }
@@ -5283,11 +5283,11 @@ def main() -> None:
         strings = read_text(strings_path)
         strings, _ = re.subn(
             r'(<string\s+name="AppName"[^>]*>).*?(</string>)',
-            rf"\g<1>MaterialGram\g<2>", strings, count=1
+            rf"\g<1>MataGram\g<2>", strings, count=1
         )
         strings, _ = re.subn(
             r'(<string\s+name="AppNameBeta"[^>]*>).*?(</string>)',
-            rf"\g<1>MaterialGram\g<2>", strings, count=1
+            rf"\g<1>MataGram\g<2>", strings, count=1
         )
         write_text(strings_path, strings)
 
@@ -5304,7 +5304,7 @@ def main() -> None:
         android:pathData="M0,0H108V108H0Z" />
     <path
         android:fillColor="#F5FFFA"
-        android:pathData="M18.4,47.3L84.1,19.6C88.3,17.9 92.1,21.7 90.4,25.9L63.2,89.5C61.4,93.7 55.4,94 53.2,89.9L41.4,68.4L20.2,56.8C16.1,54.6 14.2,49.1 18.4,47.3Z" />
+        android:pathData="M27.4,45.6L70.4,30.9C74.8,29.4 79,33.6 77.5,37.9L62.9,81C61.5,85.3 55.7,85.8 53.8,81.7C47.5,67.5 41,60 27.4,55C22.8,53.2 22.9,47.1 27.4,45.6Z" />
 </vector>
 """
     write_text(icon_path, icon)
@@ -5354,6 +5354,8 @@ def main() -> None:
     patch_materialgram_jump_to_start()
     patch_materialgram_stickers()
     patch_materialgram_video()
+    import mata_plugins
+    mata_plugins.patch(UPSTREAM, read_text, write_text, replace_once, fail)
 
     print("MaterialGram branding and package ID applied.")
     print("Telegram API credentials injected into the temporary build checkout (values hidden).")
