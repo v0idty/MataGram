@@ -312,7 +312,7 @@ def patch(upstream, read_text, write_text, replace_once, fail):
     library = upstream / "TMessagesProj"
     edit(upstream / "build.gradle",
          "        classpath 'com.google.gms:google-services:4.5.0'\n",
-         "        classpath 'com.google.gms:google-services:4.5.0'\n        classpath 'com.chaquo.python:gradle:17.0.2'\n",
+         "        classpath 'com.google.gms:google-services:4.5.0'\n        classpath 'com.chaquo.python:gradle:17.0.0'\n",
          "the Chaquopy classpath")
     edit(library / "build.gradle",
          "apply plugin: 'com.android.library'\n",
