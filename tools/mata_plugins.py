@@ -32,7 +32,7 @@ public final class MataPlugins {
         return dir;
     }
 
-    private static PyObject loader() {
+    static PyObject loader() {
         if (!Python.isStarted()) {
             Python.start(new AndroidPlatform(ApplicationLoader.applicationContext));
         }
@@ -201,6 +201,13 @@ public class MataPluginsActivity extends BaseFragment {
                 fill();
             });
             list.addView(cell);
+            if (on) {
+                TextSettingsCell options = new TextSettingsCell(context);
+                options.setBackgroundColor(Theme.getColor(Theme.key_windowBackgroundWhite));
+                options.setText("Настройки " + file.getName().replace(".py", ""), true);
+                options.setOnClickListener(v -> presentFragment(new MataPluginSettingsActivity(file)));
+                list.addView(options);
+            }
         }
     }
 
@@ -228,6 +235,287 @@ public class MataPluginsActivity extends BaseFragment {
 }
 '''
 
+HOOK = r'''package org.telegram.ui;
+
+import com.chaquo.python.PyObject;
+import de.robv.android.xposed.XC_MethodHook;
+import de.robv.android.xposed.XposedBridge;
+import org.telegram.messenger.FileLog;
+import java.lang.reflect.Method;
+import java.util.ArrayList;
+
+public final class MataHook extends XC_MethodHook {
+    private final PyObject target;
+
+    private MataHook(PyObject target) {
+        this.target = target;
+    }
+
+    @Override
+    protected void beforeHookedMethod(MethodHookParam param) {
+        call("before_hooked_method", param);
+    }
+
+    @Override
+    protected void afterHookedMethod(MethodHookParam param) {
+        call("after_hooked_method", param);
+    }
+
+    private void call(String name, MethodHookParam param) {
+        try {
+            target.callAttr(name, param);
+        } catch (Throwable e) {
+            FileLog.e(e);
+        }
+    }
+
+    public static XC_MethodHook.Unhook hook(Object member, PyObject target) {
+        return XposedBridge.hookMethod((java.lang.reflect.Member) member, new MataHook(target));
+    }
+
+    public static Object[] hookAll(Class<?> type, String name, PyObject target) {
+        ArrayList<Object> result = new ArrayList<>();
+        for (Method method : type.getDeclaredMethods()) {
+            if (method.getName().equals(name)) result.add(hook(method, target));
+        }
+        return result.toArray();
+    }
+}
+'''
+
+SETTINGS = r'''package org.telegram.ui;
+
+import android.content.Context;
+import android.view.View;
+import android.widget.LinearLayout;
+import android.widget.ScrollView;
+import com.chaquo.python.PyObject;
+import org.telegram.messenger.FileLog;
+import org.telegram.messenger.R;
+import org.telegram.ui.ActionBar.ActionBar;
+import org.telegram.ui.ActionBar.AlertDialog;
+import org.telegram.ui.ActionBar.BaseFragment;
+import org.telegram.ui.ActionBar.Theme;
+import org.telegram.ui.Cells.HeaderCell;
+import org.telegram.ui.Cells.ShadowSectionCell;
+import org.telegram.ui.Cells.TextCheckCell;
+import org.telegram.ui.Cells.TextDetailSettingsCell;
+import java.io.File;
+import java.util.List;
+
+public class MataPluginSettingsActivity extends BaseFragment {
+    private final File file;
+    private LinearLayout list;
+
+    public MataPluginSettingsActivity(File file) {
+        this.file = file;
+    }
+
+    @Override
+    public View createView(Context context) {
+        actionBar.setBackButtonImage(R.drawable.ic_ab_back);
+        actionBar.setTitle(file.getName().replace(".py", ""));
+        actionBar.setActionBarMenuOnItemClick(new ActionBar.ActionBarMenuOnItemClick() {
+            @Override
+            public void onItemClick(int id) {
+                if (id == -1) finishFragment();
+            }
+        });
+        ScrollView scroll = new ScrollView(context);
+        scroll.setBackgroundColor(Theme.getColor(Theme.key_windowBackgroundGray));
+        list = new LinearLayout(context);
+        list.setOrientation(LinearLayout.VERTICAL);
+        scroll.addView(list);
+        fragmentView = scroll;
+        fill();
+        return fragmentView;
+    }
+
+    private static String text(PyObject item, String key) {
+        PyObject value = item.callAttr("get", key);
+        return value == null ? "" : value.toString();
+    }
+
+    private void fill() {
+        Context context = list.getContext();
+        list.removeAllViews();
+        try {
+            List<PyObject> items = MataPlugins.loader().callAttr("settings", file.getAbsolutePath()).asList();
+            for (int i = 0; i < items.size(); i++) add(context, items.get(i), i);
+        } catch (Throwable e) {
+            FileLog.e(e);
+            HeaderCell error = new HeaderCell(context);
+            error.setText("Ошибка настроек: " + e.getMessage());
+            list.addView(error);
+        }
+    }
+
+    private void add(Context context, PyObject item, int index) {
+        String type = text(item, "type");
+        View view;
+        if (type.equals("divider")) {
+            list.addView(new ShadowSectionCell(context));
+            return;
+        } else if (type.equals("header")) {
+            HeaderCell cell = new HeaderCell(context);
+            cell.setText(text(item, "text"));
+            view = cell;
+        } else if (type.equals("switch")) {
+            TextCheckCell cell = new TextCheckCell(context);
+            boolean on = item.callAttr("get", "value").toBoolean();
+            cell.setTextAndCheck(text(item, "text"), on, true);
+            cell.setOnClickListener(v -> set(index, !on));
+            view = cell;
+        } else {
+            TextDetailSettingsCell cell = new TextDetailSettingsCell(context);
+            cell.setMultilineDetail(true);
+            if (type.equals("selector")) {
+                List<PyObject> options = item.callAttr("get", "items").asList();
+                CharSequence[] names = new CharSequence[options.size()];
+                for (int i = 0; i < names.length; i++) names[i] = options.get(i).toString();
+                int current = item.callAttr("get", "value").toInt();
+                cell.setTextAndValue(text(item, "text"), current >= 0 && current < names.length ? names[current] : "", true);
+                cell.setOnClickListener(v -> showDialog(new AlertDialog.Builder(getParentActivity())
+                        .setTitle(text(item, "text"))
+                        .setItems(names, (d, which) -> set(index, which))
+                        .create()));
+            } else {
+                cell.setTextAndValue(text(item, "text"), text(item, "subtext"), true);
+                cell.setOnClickListener(v -> {
+                    try {
+                        MataPlugins.loader().callAttr("click", file.getAbsolutePath(), index, v);
+                    } catch (Throwable e) {
+                        FileLog.e(e);
+                    }
+                });
+            }
+            view = cell;
+        }
+        view.setBackgroundColor(Theme.getColor(Theme.key_windowBackgroundWhite));
+        list.addView(view);
+    }
+
+    private void set(int index, Object value) {
+        try {
+            MataPlugins.loader().callAttr("set_value", file.getAbsolutePath(), index, value);
+        } catch (Throwable e) {
+            FileLog.e(e);
+        }
+        fill();
+    }
+}
+'''
+
+SDK = {
+'android_utils.py': '''from java import dynamic_proxy, jclass
+
+_Runnable = jclass("java.lang.Runnable")
+
+
+class _Run(dynamic_proxy(_Runnable)):
+    def __init__(self, func):
+        super().__init__()
+        self.func = func
+
+    def run(self):
+        try:
+            self.func()
+        except Exception as error:
+            log(error)
+
+
+def run_on_ui_thread(func, delay=0):
+    jclass("org.telegram.messenger.AndroidUtilities").runOnUIThread(_Run(func), int(delay))
+
+
+def log(message):
+    jclass("android.util.Log").d("MataPlugin", str(message))
+''',
+'client_utils.py': '''from java import jclass
+
+
+def get_last_fragment():
+    return jclass("org.telegram.ui.LaunchActivity").getSafeLastFragment()
+''',
+'hook_utils.py': '''from java import jclass
+
+
+def find_class(name):
+    try:
+        return jclass(name)
+    except Exception:
+        return None
+''',
+'ui/__init__.py': '',
+'ui/settings.py': '''def _item(kind, values):
+    values["type"] = kind
+    return values
+
+
+def Header(text):
+    return _item("header", {"text": text})
+
+
+def Divider(text=None):
+    return _item("divider", {"text": text})
+
+
+def Switch(key, text, default, subtext=None, on_change=None, **extra):
+    return _item("switch", {"key": key, "text": text, "default": default, "on_change": on_change})
+
+
+def Selector(key, text, default, items, on_change=None, **extra):
+    return _item("selector", {"key": key, "text": text, "default": default, "items": items, "on_change": on_change})
+
+
+def Text(text, subtext=None, on_click=None, **extra):
+    return _item("text", {"text": text, "subtext": subtext or "", "on_click": on_click})
+''',
+'ui/alert.py': '''from java import dynamic_proxy, jclass
+
+_AlertDialog = jclass("org.telegram.ui.ActionBar.AlertDialog")
+
+
+class _Click(dynamic_proxy(_AlertDialog.OnButtonClickListener)):
+    def __init__(self, func):
+        super().__init__()
+        self.func = func
+
+    def onClick(self, dialog, which):
+        if self.func is not None:
+            self.func(dialog, which)
+
+
+class AlertDialogBuilder:
+    def __init__(self, context):
+        self.builder = jclass("org.telegram.ui.ActionBar.AlertDialog$Builder")(context)
+
+    def set_title(self, title):
+        self.builder.setTitle(title)
+        return self
+
+    def set_message(self, message):
+        self.builder.setMessage(message)
+        return self
+
+    def set_positive_button(self, text, on_click=None):
+        self.builder.setPositiveButton(text, _Click(on_click))
+        return self
+
+    def set_negative_button(self, text, on_click=None):
+        self.builder.setNegativeButton(text, _Click(on_click))
+        return self
+
+    def set_neutral_button(self, text, on_click=None):
+        self.builder.setNeutralButton(text, _Click(on_click))
+        return self
+
+    def show(self):
+        self.builder.show()
+        return self
+''',
+}
+
 LOADER = '''import ast
 import importlib.util
 import re
@@ -236,6 +524,7 @@ import sys
 from base_plugin import BasePlugin
 
 _loaded = {}
+_shown = {}
 
 
 def read_id(path):
@@ -261,7 +550,11 @@ def load(path):
         if isinstance(value, type) and issubclass(value, BasePlugin) and value is not BasePlugin:
             plugin = value()
             plugin.id = read_id(path)
-            plugin.on_plugin_load()
+            try:
+                plugin.on_plugin_load()
+            except Exception:
+                plugin.unhook_all()
+                raise
             _loaded[path] = plugin
             return
     raise ValueError("В плагине нет класса BasePlugin")
@@ -270,10 +563,44 @@ def load(path):
 def unload(path):
     plugin = _loaded.pop(path, None)
     if plugin is not None:
-        plugin.on_plugin_unload()
+        try:
+            plugin.on_plugin_unload()
+        finally:
+            plugin.unhook_all()
+
+
+def settings(path):
+    plugin = _loaded[path]
+    items = plugin.create_settings()
+    for item in items:
+        if "key" in item:
+            item["value"] = plugin.get_setting(item["key"], item["default"])
+    _shown[path] = items
+    return items
+
+
+def set_value(path, index, value):
+    item = _shown[path][index]
+    _loaded[path].set_setting(item["key"], value)
+    if item["on_change"] is not None:
+        item["on_change"](value)
+
+
+def click(path, index, view):
+    action = _shown[path][index].get("on_click")
+    if action is not None:
+        action(view)
 '''
 
 BASE_PLUGIN = '''from java import jclass
+
+
+class MethodHook:
+    def before_hooked_method(self, param):
+        pass
+
+    def after_hooked_method(self, param):
+        pass
 
 
 class BasePlugin:
@@ -281,6 +608,31 @@ class BasePlugin:
 
     def on_plugin_load(self):
         pass
+
+    def create_settings(self):
+        return []
+
+    def hook_method(self, method, hook):
+        unhook = jclass("org.telegram.ui.MataHook").hook(method, hook)
+        self._hooks().append(unhook)
+        return unhook
+
+    def hook_all_methods(self, target, name, hook):
+        unhooks = list(jclass("org.telegram.ui.MataHook").hookAll(target, name, hook))
+        self._hooks().extend(unhooks)
+        return unhooks
+
+    def unhook_method(self, unhook):
+        unhook.unhook()
+        if unhook in self._hooks():
+            self._hooks().remove(unhook)
+
+    def _hooks(self):
+        return self.__dict__.setdefault("_mata_hooks", [])
+
+    def unhook_all(self):
+        for unhook in list(self._hooks()):
+            self.unhook_method(unhook)
 
     def on_plugin_unload(self):
         pass
@@ -335,6 +687,17 @@ def patch(upstream, read_text, write_text, replace_once, fail):
     write_text(ui / "MataPluginsActivity.java", SCREEN)
     python = library / "src" / "main" / "python"
     python.mkdir(parents=True, exist_ok=True)
+    write_text(ui / "MataHook.java", HOOK)
+    write_text(ui / "MataPluginSettingsActivity.java", SETTINGS)
+    (python / "ui").mkdir(exist_ok=True)
+    for name, code in SDK.items():
+        write_text(python / name, code)
+    write_text(library / "build.gradle",
+               read_text(library / "build.gradle") + "\ndependencies {\n    implementation 'com.aliucord:Aliuhook:1.1.3'\n}\n")
+    write_text(upstream / "build.gradle",
+               read_text(upstream / "build.gradle")
+               + "\nconfigure([project(':TMessagesProj'), project(':TMessagesProj_App')]) {\n    repositories {\n"
+               + "        google()\n        mavenCentral()\n        maven { url 'https://maven.aliucord.com/releases' }\n    }\n}\n")
     write_text(python / "mata_loader.py", LOADER)
     write_text(python / "base_plugin.py", BASE_PLUGIN)
 
@@ -360,4 +723,4 @@ def patch(upstream, read_text, write_text, replace_once, fail):
     edit(screen, "                case ROW_CAT_PRIVACY:\n                case ",
          "                case ROW_CAT_PRIVACY:\n                case ROW_CAT_PLUGINS:\n                case ",
          "the plugin row type")
-    print("MataGram plugin engine (stage 1) was applied.")
+    print("MataGram plugin engine (stage 2) was applied.")
