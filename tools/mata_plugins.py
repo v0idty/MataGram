@@ -697,7 +697,7 @@ def patch(upstream, read_text, write_text, replace_once, fail):
     write_text(upstream / "build.gradle",
                read_text(upstream / "build.gradle")
                + "\nconfigure([project(':TMessagesProj'), project(':TMessagesProj_App')]) {\n    repositories {\n"
-               + "        google()\n        mavenCentral()\n        maven { url 'https://maven.aliucord.com/releases' }\n    }\n}\n")
+               + "        google()\n        mavenCentral()\n        maven { url 'https://maven.aliucord.com/releases' }\n        maven { url 'https://maven.aliucord.com/snapshots' }\n    }\n}\n")
     write_text(python / "mata_loader.py", LOADER)
     write_text(python / "base_plugin.py", BASE_PLUGIN)
 
