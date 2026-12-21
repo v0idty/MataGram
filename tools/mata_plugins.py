@@ -816,9 +816,17 @@ def _add_on_send_message_hook(self, *args, **kwargs):
     self.hook_all_methods(jclass("org.telegram.messenger.SendMessagesHelper"), "sendMessage", Send())
 
 
+def _checked(call, self, *args):
+    try:
+        return call(self, *args)
+    except Exception as error:
+        self.report(error)
+        raise
+
+
 BasePlugin.report = _report
-BasePlugin.hook_method = lambda self, method, hook, *a, **k: _hook_method(self, method, _Safe(self, hook))
-BasePlugin.hook_all_methods = lambda self, cls, name, hook, *a, **k: _hook_all(self, cls, name, _Safe(self, hook))
+BasePlugin.hook_method = lambda self, method, hook, *a, **k: _checked(_hook_method, self, method, _Safe(self, hook))
+BasePlugin.hook_all_methods = lambda self, cls, name, hook, *a, **k: _checked(_hook_all, self, cls, name, _Safe(self, hook))
 BasePlugin.add_menu_item = _add_menu_item
 BasePlugin.remove_menu_item = _remove_menu_item
 BasePlugin.add_on_send_message_hook = _add_on_send_message_hook
@@ -935,6 +943,7 @@ def settings(path):
                 if change is not None:
                     change(value)
             item["save"] = save
+    items.append({"type": "text", "text": "Хуков установлено", "subtext": str(len(plugin._hooks()))})
     for error in plugin.__dict__.get("errors", []):
         items.append({"type": "text", "text": "Ошибка", "subtext": error})
     return items
