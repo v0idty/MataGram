@@ -657,6 +657,291 @@ class BasePlugin:
 '''
 
 
+EXTRA = {
+'base_plugin.py': r'''
+
+class MenuItemType:
+    MESSAGE_CONTEXT_MENU = "message"
+    CHAT_ACTION_MENU = "chat"
+    DRAWER_MENU = "drawer"
+    PROFILE_ACTION_MENU = "profile"
+
+
+class MenuItemData:
+    def __init__(self, menu_type=None, text="", on_click=None, **extra):
+        self.menu_type, self.text, self.on_click = menu_type, text, on_click
+        self.__dict__.update(extra)
+
+
+class AppEvent:
+    START = "start"
+    STOP = "stop"
+    PAUSE = "pause"
+    RESUME = "resume"
+
+
+class HookStrategy:
+    DEFAULT = 0
+    CANCEL = 1
+    MODIFY = 2
+    MODIFY_FINAL = 3
+
+
+class HookResult:
+    def __init__(self, strategy=0, params=None, **extra):
+        self.strategy, self.params = strategy, params
+        self.__dict__.update(extra)
+
+
+class _Safe:
+    def __init__(self, plugin, hook):
+        self.plugin, self.hook = plugin, hook
+
+    def _run(self, name, param):
+        action = getattr(self.hook, name, None)
+        if action is None:
+            return
+        try:
+            action(param)
+        except Exception as error:
+            self.plugin.report(error)
+
+    def before_hooked_method(self, param):
+        self._run("before_hooked_method", param)
+
+    def after_hooked_method(self, param):
+        self._run("after_hooked_method", param)
+
+
+def _report(self, error):
+    errors = self.__dict__.setdefault("errors", [])
+    text = "%s: %s" % (type(error).__name__, error)
+    if text not in errors:
+        errors.append(text)
+    self.log(text)
+
+
+_hook_method = BasePlugin.hook_method
+_hook_all = BasePlugin.hook_all_methods
+
+
+def _add_menu_item(self, item):
+    items = self.__dict__.setdefault("_menu", {})
+    _menu_counter[0] += 1
+    number = _menu_counter[0]
+    items[number] = item
+    if "_menu_hooked" not in self.__dict__:
+        self._menu_hooked = True
+        _install_menu_hooks(self, items)
+    return number
+
+
+def _remove_menu_item(self, number):
+    self.__dict__.get("_menu", {}).pop(number, None)
+
+
+_menu_counter = [910000]
+
+
+def _install_menu_hooks(plugin, items):
+    from java import jint
+    from hook_utils import get_private_field
+    chat_class = jclass("org.telegram.ui.ChatActivity")
+
+    def of_type(kind):
+        return [(n, i) for n, i in list(items.items()) if i.menu_type == kind]
+
+    def context(chat, message=None):
+        return {
+            "fragment": chat,
+            "context": chat.getParentActivity(),
+            "account": chat.getCurrentAccount(),
+            "dialog_id": chat.getDialogId(),
+            "message": message,
+            "user": chat.getCurrentUser(),
+            "chat": chat.getCurrentChat(),
+        }
+
+    class Fill:
+        def after_hooked_method(self, param):
+            icon = jclass("org.telegram.messenger.R$drawable").msg_info
+            integer = jclass("java.lang.Integer")
+            for number, item in of_type(MenuItemType.MESSAGE_CONTEXT_MENU):
+                param.args[1].add(integer.valueOf(icon))
+                param.args[2].add(jclass("java.lang.String")(str(item.text)))
+                param.args[3].add(integer.valueOf(number))
+
+    class Selected:
+        def before_hooked_method(self, param):
+            item = items.get(int(param.args[0]))
+            if item is not None:
+                chat = param.thisObject
+                item.on_click(context(chat, get_private_field(chat, "selectedObject")))
+
+    class Header:
+        def after_hooked_method(self, param):
+            header = get_private_field(param.thisObject, "headerItem")
+            if header is None:
+                return
+            icon = jclass("org.telegram.messenger.R$drawable").msg_info
+            for number, item in of_type(MenuItemType.CHAT_ACTION_MENU):
+                header.lazilyAddSubItem(jint(number), jint(icon), jclass("java.lang.String")(str(item.text)))
+
+    class Click:
+        def before_hooked_method(self, param):
+            item = items.get(int(param.args[0]))
+            if item is None:
+                return
+            chat = jclass("org.telegram.ui.LaunchActivity").getSafeLastFragment()
+            item.on_click(context(chat))
+            param.setResult(None)
+
+    plugin.hook_all_methods(chat_class, "fillMessageMenu", Fill())
+    plugin.hook_all_methods(chat_class, "processSelectedOption", Selected())
+    plugin.hook_all_methods(chat_class, "createView", Header())
+    plugin.hook_all_methods(jclass("org.telegram.ui.ActionBar.ActionBarMenu"), "onItemClick", Click())
+
+
+def _add_on_send_message_hook(self, *args, **kwargs):
+    plugin = self
+
+    class Send:
+        def before_hooked_method(self, param):
+            if len(param.args) != 1:
+                return
+            result = plugin.on_send_message_hook(0, param.args[0])
+            if result is not None and result.strategy == HookStrategy.CANCEL:
+                param.setResult(None)
+
+    self.hook_all_methods(jclass("org.telegram.messenger.SendMessagesHelper"), "sendMessage", Send())
+
+
+BasePlugin.report = _report
+BasePlugin.hook_method = lambda self, method, hook, *a, **k: _hook_method(self, method, _Safe(self, hook))
+BasePlugin.hook_all_methods = lambda self, cls, name, hook, *a, **k: _hook_all(self, cls, name, _Safe(self, hook))
+BasePlugin.add_menu_item = _add_menu_item
+BasePlugin.remove_menu_item = _remove_menu_item
+BasePlugin.add_on_send_message_hook = _add_on_send_message_hook
+''',
+'android_utils.py': r'''
+
+def copy_to_clipboard(text):
+    jclass("org.telegram.messenger.AndroidUtilities").addToClipboard(str(text))
+    return True
+
+
+class OnClickListener(dynamic_proxy(jclass("android.view.View$OnClickListener"))):
+    def __init__(self, func):
+        super().__init__()
+        self.func = func
+
+    def onClick(self, view):
+        self.func(view)
+''',
+'client_utils.py': r'''
+
+def run_on_queue(func, *args, **kwargs):
+    import threading
+    threading.Thread(target=func, daemon=True).start()
+''',
+'hook_utils.py': r'''
+
+def _field(cls, name):
+    while cls is not None:
+        try:
+            field = cls.getDeclaredField(name)
+            field.setAccessible(True)
+            return field
+        except Exception:
+            cls = cls.getSuperclass()
+    return None
+
+
+def get_private_field(obj, name):
+    field = _field(obj.getClass(), name)
+    return None if field is None else field.get(obj)
+
+
+def set_private_field(obj, name, value):
+    field = _field(obj.getClass(), name)
+    if field is None:
+        return False
+    field.set(obj, value)
+    return True
+
+
+def get_static_private_field(cls, name):
+    field = _field(cls.getClass() if hasattr(cls, "getClass") else cls, name)
+    return None if field is None else field.get(None)
+
+
+def get_method(cls, name, *types):
+    try:
+        method = cls.getDeclaredMethod(name, *types)
+        method.setAccessible(True)
+        return method
+    except Exception:
+        return None
+''',
+'ui/settings.py': r'''
+
+def Input(key, text, default="", subtext=None, on_change=None, **extra):
+    def edit(view):
+        from java import jclass
+        from ui.alert import AlertDialogBuilder
+        context = view.getContext()
+        field = jclass("android.widget.EditText")(context)
+        item = _item("input", {})
+        builder = AlertDialogBuilder(context).set_title(text)
+        builder.builder.setView(field)
+
+        def save(dialog, which):
+            result["save"](str(field.getText()))
+
+        builder.set_positive_button("OK", save).show()
+
+    result = _item("text", {"text": text, "subtext": subtext or "", "on_click": edit, "input_key": key, "input_change": on_change})
+    return result
+''',
+'ui/bulletin.py': r'''from java import jclass
+
+from android_utils import run_on_ui_thread
+
+
+class BulletinHelper:
+    @staticmethod
+    def _show(text, *args, **kwargs):
+        def show():
+            context = jclass("org.telegram.messenger.ApplicationLoader").applicationContext
+            jclass("android.widget.Toast").makeText(context, str(text), 0).show()
+
+        run_on_ui_thread(show)
+
+    show_info = show_error = show_success = show_simple = show_two_line = show_undo = show_copied_to_clipboard = show_with_button = _show
+''',
+'mata_loader.py': r'''
+
+_settings = settings
+
+
+def settings(path):
+    plugin = _loaded[path]
+    items = _settings(path)
+    for item in items:
+        key = item.get("input_key")
+        if key is not None:
+            def save(value, key=key, change=item["input_change"]):
+                plugin.set_setting(key, value)
+                if change is not None:
+                    change(value)
+            item["save"] = save
+    for error in plugin.__dict__.get("errors", []):
+        items.append({"type": "text", "text": "Ошибка", "subtext": error})
+    return items
+''',
+}
+
+
 def patch(upstream, read_text, write_text, replace_once, fail):
     def edit(path, old, new, what):
         write_text(path, replace_once(read_text(path), old, new, what))
@@ -723,4 +1008,10 @@ def patch(upstream, read_text, write_text, replace_once, fail):
     edit(screen, "                case ROW_CAT_PRIVACY:\n                case ",
          "                case ROW_CAT_PRIVACY:\n                case ROW_CAT_PLUGINS:\n                case ",
          "the plugin row type")
-    print("MataGram plugin engine (stage 2) was applied.")
+    for name, code in EXTRA.items():
+        target = python / name
+        write_text(target, (read_text(target) if target.exists() else "") + code)
+    write_text(library / "build.gradle",
+               read_text(library / "build.gradle")
+               + "\nchaquopy {\n    defaultConfig {\n        pip {\n            install 'requests'\n            install 'pillow'\n            install 'beautifulsoup4'\n            install 'lxml'\n            install 'pyyaml'\n            install 'python-dateutil'\n            install 'packaging'\n        }\n    }\n}\n")
+    print("MataGram plugin engine (stage 3) was applied.")
