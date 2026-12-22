@@ -81,7 +81,7 @@ public final class MataPlugins {
         }
     }
 
-    public static void install(Uri uri) throws Exception {
+    public static File install(Uri uri) throws Exception {
         File temp = new File(dir(), "incoming.tmp");
         try (InputStream in = ApplicationLoader.applicationContext.getContentResolver().openInputStream(uri);
              FileOutputStream out = new FileOutputStream(temp)) {
@@ -100,6 +100,106 @@ public final class MataPlugins {
         prefs().edit().putBoolean("on_" + target.getName(), false).commit();
         target.delete();
         if (!temp.renameTo(target)) throw new Exception("Не удалось сохранить плагин");
+        return target;
+    }
+}
+'''
+
+INSTALL = r'''package org.telegram.ui;
+
+import android.app.Activity;
+import android.net.Uri;
+import android.view.Gravity;
+import android.widget.CheckBox;
+import android.widget.LinearLayout;
+import android.widget.ScrollView;
+import android.widget.TextView;
+import android.widget.Toast;
+import org.telegram.messenger.AndroidUtilities;
+import org.telegram.messenger.FileLog;
+import org.telegram.ui.ActionBar.BottomSheet;
+import org.telegram.ui.ActionBar.Theme;
+import java.io.File;
+import java.io.FileInputStream;
+import java.io.InputStream;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
+/** Install sheet for a tapped .plugin file. The plugin code is not run to show it. */
+public final class MataPluginInstall {
+    private static String meta(String source, String key, String fallback) {
+        Matcher m = Pattern.compile("(?ms)^__" + key + "__\\s*=\\s*(\"\"\"|'{3}|\"|')(.*?)\\1").matcher(source);
+        return m.find() ? m.group(2).replace("\\n", "\n") : fallback;
+    }
+
+    private static TextView text(Activity activity, String value, int size, int color) {
+        TextView view = new TextView(activity);
+        view.setText(value);
+        view.setTextSize(size);
+        view.setTextColor(Theme.getColor(color));
+        view.setGravity(Gravity.CENTER);
+        view.setPadding(AndroidUtilities.dp(20), AndroidUtilities.dp(8), AndroidUtilities.dp(20), AndroidUtilities.dp(8));
+        return view;
+    }
+
+    public static boolean show(Activity activity, File file, String fileName) {
+        if (activity == null || fileName == null || !fileName.toLowerCase().endsWith(".plugin")) return false;
+        String source;
+        try (InputStream in = new FileInputStream(file)) {
+            byte[] data = new byte[(int) Math.min(file.length(), 2 * 1024 * 1024)];
+            int size = 0, read;
+            while (size < data.length && (read = in.read(data, size, data.length - size)) > 0) size += read;
+            source = new String(data, 0, size, "UTF-8");
+        } catch (Exception e) {
+            FileLog.e(e);
+            return false;
+        }
+
+        LinearLayout box = new LinearLayout(activity);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.addView(text(activity, meta(source, "name", fileName), 22, Theme.key_dialogTextBlack));
+        box.addView(text(activity, "Версия " + meta(source, "version", "?") + " • " + meta(source, "author", "автор не указан"), 14, Theme.key_dialogTextGray));
+        box.addView(text(activity, meta(source, "description", "Без описания"), 15, Theme.key_dialogTextBlack));
+        box.addView(text(activity, "Плагин получает полный доступ к аккаунту: может читать переписку и действовать от твоего имени. Ставь только от тех, кому доверяешь.", 13, Theme.key_text_RedRegular));
+
+        CheckBox enable = new CheckBox(activity);
+        enable.setText("Включить после установки");
+        enable.setTextColor(Theme.getColor(Theme.key_dialogTextBlack));
+        LinearLayout.LayoutParams center = new LinearLayout.LayoutParams(-2, -2);
+        center.gravity = Gravity.CENTER_HORIZONTAL;
+        box.addView(enable, center);
+
+        TextView button = text(activity, "Установить", 16, Theme.key_featuredStickers_buttonText);
+        button.setBackground(Theme.createSimpleSelectorRoundRectDrawable(AndroidUtilities.dp(24), Theme.getColor(Theme.key_featuredStickers_addButton), Theme.getColor(Theme.key_featuredStickers_addButtonPressed)));
+        button.setPadding(0, AndroidUtilities.dp(14), 0, AndroidUtilities.dp(14));
+        LinearLayout.LayoutParams wide = new LinearLayout.LayoutParams(-1, -2);
+        wide.setMargins(AndroidUtilities.dp(16), AndroidUtilities.dp(8), AndroidUtilities.dp(16), AndroidUtilities.dp(16));
+        box.addView(button, wide);
+
+        ScrollView scroll = new ScrollView(activity);
+        scroll.addView(box);
+        BottomSheet.Builder builder = new BottomSheet.Builder(activity);
+        builder.setCustomView(scroll);
+        BottomSheet sheet = builder.create();
+        button.setOnClickListener(v -> {
+            try {
+                File target = MataPlugins.install(Uri.fromFile(file));
+                String result = "Плагин установлен";
+                if (enable.isChecked()) {
+                    MataPlugins.prefs().edit().putBoolean("engine", true).putBoolean("loading", true).commit();
+                    String error = MataPlugins.load(target);
+                    MataPlugins.prefs().edit().putBoolean("loading", false).putBoolean("on_" + target.getName(), error == null).commit();
+                    if (error != null) result = "Установлен, но не запустился: " + error;
+                }
+                Toast.makeText(activity, result, Toast.LENGTH_LONG).show();
+                sheet.dismiss();
+            } catch (Exception e) {
+                FileLog.e(e);
+                Toast.makeText(activity, "Не удалось установить: " + e.getMessage(), Toast.LENGTH_LONG).show();
+            }
+        });
+        sheet.show();
+        return true;
     }
 }
 '''
@@ -951,6 +1051,141 @@ def settings(path):
 }
 
 
+# exteraGram SDK: account helpers, sending, raw API requests
+EXTRA['client_utils.py'] += r'''
+
+from java import dynamic_proxy
+
+
+def get_selected_account():
+    return jclass("org.telegram.messenger.UserConfig").selectedAccount
+
+
+def _instance(name, account=None):
+    number = get_selected_account() if account is None else account
+    return jclass("org.telegram." + name).getInstance(number)
+
+
+def get_account_instance(account=None):
+    return _instance("messenger.AccountInstance", account)
+
+
+def get_messages_controller(account=None):
+    return _instance("messenger.MessagesController", account)
+
+
+def get_contacts_controller(account=None):
+    return _instance("messenger.ContactsController", account)
+
+
+def get_media_data_controller(account=None):
+    return _instance("messenger.MediaDataController", account)
+
+
+def get_messages_storage(account=None):
+    return _instance("messenger.MessagesStorage", account)
+
+
+def get_send_messages_helper(account=None):
+    return _instance("messenger.SendMessagesHelper", account)
+
+
+def get_file_loader(account=None):
+    return _instance("messenger.FileLoader", account)
+
+
+def get_notification_center(account=None):
+    return _instance("messenger.NotificationCenter", account)
+
+
+def get_user_config(account=None):
+    return _instance("messenger.UserConfig", account)
+
+
+def get_connections_manager(account=None):
+    return _instance("tgnet.ConnectionsManager", account)
+
+
+class RequestCallback(dynamic_proxy(jclass("org.telegram.tgnet.RequestDelegate"))):
+    def __init__(self, func):
+        super().__init__()
+        self.func = func
+
+    def run(self, response, error):
+        try:
+            self.func(response, error)
+        except Exception as problem:
+            jclass("android.util.Log").e("MataPlugin", str(problem))
+
+
+def send_request(request, func, account=None):
+    return get_connections_manager(account).sendRequest(request, RequestCallback(func))
+
+
+def send_text(peer, text, account=None):
+    from android_utils import run_on_ui_thread
+    params = jclass("org.telegram.messenger.SendMessagesHelper$SendMessageParams").of(str(text), jlong(peer))
+    helper = get_send_messages_helper(account)
+    run_on_ui_thread(lambda: helper.sendMessage(params))
+
+
+from java import jlong
+'''
+
+# exteraGram SDK: add_hook(name) + pre_request_hook
+EXTRA['base_plugin.py'] += r'''
+
+def _pre_request_hook(self, request_name, account, request):
+    return None
+
+
+def _add_hook(self, name, match_substring=False, priority=0):
+    hooks = self.__dict__.setdefault("_requests", [])
+    hooks.append((name, match_substring))
+    if len(hooks) > 1:
+        return
+    plugin = self
+
+    class Request:
+        def before_hooked_method(self, param):
+            from hook_utils import get_private_field
+            request = param.args[0]
+            actual = str(request.getClass().getSimpleName())
+            if not any(n in actual if part else n == actual for n, part in hooks):
+                return
+            account = get_private_field(param.thisObject, "currentAccount")
+            result = plugin.pre_request_hook(actual, account, request)
+            if result is not None and result.strategy == HookStrategy.CANCEL:
+                param.setResult(None)
+
+    self.hook_all_methods(jclass("org.telegram.tgnet.ConnectionsManager"), "sendRequestInternal", Request())
+
+
+BasePlugin.pre_request_hook = _pre_request_hook
+BasePlugin.add_hook = _add_hook
+'''
+
+
+# versions taken from exteraGram's TMessagesProj/build.gradle
+EXTERA_LIBRARIES = [
+    "com.squareup.okhttp3:okhttp:5.5.1",
+    "com.squareup.retrofit2:retrofit:3.0.0",
+    "com.squareup.retrofit2:converter-gson:3.0.0",
+    "com.google.code.gson:gson:2.15.0",
+    "org.jetbrains.kotlinx:kotlinx-coroutines-android:1.11.0",
+    "org.jetbrains.kotlinx:kotlinx-serialization-json:1.11.0",
+    "org.nanohttpd:nanohttpd:2.3.1",
+    "io.noties.markwon:core:4.6.2",
+    "io.noties.markwon:ext-strikethrough:4.6.2",
+    "io.noties.markwon:ext-tables:4.6.2",
+    "io.noties.markwon:html:4.6.2",
+    "io.noties.markwon:inline-parser:4.6.2",
+    "com.linkedin.dexmaker:dexmaker:2.28.6",
+    "org.mvel:mvel2:2.5.4.Final",
+    "org.lsposed.hiddenapibypass:hiddenapibypass:6.1",
+]
+
+
 def patch(upstream, read_text, write_text, replace_once, fail):
     def edit(path, old, new, what):
         write_text(path, replace_once(read_text(path), old, new, what))
@@ -1000,6 +1235,15 @@ def patch(upstream, read_text, write_text, replace_once, fail):
          "public static void postInitApplication() {\n        org.telegram.ui.MataPlugins.startIfEnabled();\n",
          "the plugin startup")
 
+    # tapping a .plugin file opens the install sheet
+    write_text(ui / "MataPluginInstall.java", INSTALL)
+    utilities = library / "src" / "main" / "java" / "org" / "telegram" / "messenger" / "AndroidUtilities.java"
+    edit(utilities,
+         "public static boolean openForView(File f, String fileName, String mimeType, final Activity activity, Theme.ResourcesProvider resourcesProvider, boolean restrict) {\n        if (f != null && f.exists()) {\n",
+         "public static boolean openForView(File f, String fileName, String mimeType, final Activity activity, Theme.ResourcesProvider resourcesProvider, boolean restrict) {\n        if (f != null && f.exists()) {\n"
+         "            if (org.telegram.ui.MataPluginInstall.show(activity, f, fileName)) return true;\n",
+         "the .plugin file opener")
+
     # "Plugins" row in the settings hub
     screen = ui / "MaterialGramSettingsActivity.java"
     edit(screen, "    private static final int ROW_PRIVACY_INFO = 31;\n",
@@ -1023,4 +1267,15 @@ def patch(upstream, read_text, write_text, replace_once, fail):
     write_text(library / "build.gradle",
                read_text(library / "build.gradle")
                + "\nchaquopy {\n    defaultConfig {\n        pip {\n            install 'requests'\n            install 'pillow'\n            install 'beautifulsoup4'\n            install 'lxml'\n            install 'pyyaml'\n            install 'python-dateutil'\n            install 'packaging'\n        }\n    }\n}\n")
+    # Java libraries that exteraGram ships and plugins may import
+    write_text(library / "build.gradle",
+               read_text(library / "build.gradle")
+               + "\ndependencies {\n"
+               + "".join(f"    implementation '{name}'\n" for name in EXTERA_LIBRARIES)
+               + "}\n")
+    write_text(app_gradle,
+               read_text(app_gradle)
+               + "\nandroid {\n    packagingOptions {\n        resources {\n"
+               + "            excludes += ['META-INF/DEPENDENCIES', 'META-INF/versions/9/OSGI-INF/MANIFEST.MF']\n"
+               + "        }\n    }\n}\n")
     print("MataGram plugin engine (stage 3) was applied.")
