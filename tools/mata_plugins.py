@@ -3,6 +3,9 @@
 Plugin names follow the public exteraGram SDK (https://github.com/exteraSquad/exteraGram).
 """
 import re
+import subprocess
+import tempfile
+from pathlib import Path
 
 CONTROLLER = r'''package org.telegram.ui;
 
@@ -1186,6 +1189,124 @@ EXTERA_LIBRARIES = [
 ]
 
 
+EXTERA_COMMIT = "b4d852f48f2734a0bee1a74a0939be621612262a"
+
+# exteraGram plugin SDK modules (GPL-3.0, (c) exteraGram) that do not need exteraGram's own Java code
+EXTERA_MODULES = [
+    "client_utils.py", "hook_utils.py", "markdown_utils.py",
+    "ui/alert.py", "ui/bulletin.py", "extera_utils/text_formatting.py",
+]
+
+STUBS = {
+    "_sdk_version.py": '__version__ = "1.4.6.5"\nversion = (1, 4, 6, 5)\nversion_str = __version__\nbeta = __beta__ = False\n\n\nclass Z:\n    @staticmethod\n    def c():\n        pass\n',
+    "extera_utils/__init__.py": "",
+    "extera_utils/get_caller.py": "def get_plugin_id(fn=None):\n    return None, None\n",
+    "extera_utils/lifecycle.py": """class _Bound:
+    def __init__(self, fn):
+        self.fn, self.cancelled, self._cancel = fn, False, None
+
+    def __call__(self, *args):
+        if not self.cancelled:
+            return self.fn(*args)
+
+    def set_cancel(self, cancel):
+        self._cancel = cancel
+
+    def cancel(self):
+        self.cancelled = True
+        if self._cancel is not None:
+            self._cancel()
+
+
+def bind_request(fn):
+    return _Bound(fn)
+
+
+def bind_task(fn, **extra):
+    return _Bound(fn)
+
+
+def capture_scope(fn=None):
+    return None
+""",
+}
+
+APPEND = {
+    "android_utils.py": """
+
+def R(func):
+    return _Run(func)
+
+
+class OnLongClickListener(dynamic_proxy(jclass("android.view.View$OnLongClickListener"))):
+    def __init__(self, func):
+        super().__init__()
+        self.func = func
+
+    def onLongClick(self, view):
+        return bool(self.func(view))
+""",
+    "client_utils.py": """
+
+def run_on_queue(fn, queue_name=PLUGINS_QUEUE, delay=0):
+    queue = get_queue_by_name(queue_name) or get_queue_by_name(GLOBAL_QUEUE)
+    callback = bind_task(fn)
+    runnable = Runnable(callback)
+    queue.postRunnable(runnable, delay)
+    callback.set_cancel(lambda: queue.cancelRunnable(runnable))
+    return callback
+""",
+    "base_plugin.py": """
+
+class MethodReplacement(MethodHook):
+    def replace_hooked_method(self, param):
+        return None
+
+
+XposedHook = MethodHook
+
+_safe_before = _Safe.before_hooked_method
+
+
+def _before_or_replace(self, param):
+    replace = getattr(self.hook, "replace_hooked_method", None)
+    if replace is None:
+        return _safe_before(self, param)
+    try:
+        param.setResult(replace(param))
+    except Exception as error:
+        self.plugin.report(error)
+
+
+_Safe.before_hooked_method = _before_or_replace
+""",
+}
+
+
+def add_extera_sdk(python):
+    with tempfile.TemporaryDirectory() as temp:
+        def git(*args):
+            subprocess.run(["git", "-C", temp, *args], check=True)
+
+        git("init", "-q")
+        git("fetch", "-q", "--depth", "1", "https://github.com/exteraSquad/exteraGram", EXTERA_COMMIT)
+        git("checkout", "-q", "FETCH_HEAD")
+        source = Path(temp) / "plugins-pysdk" / "src"
+        (python / "extera_utils").mkdir(exist_ok=True)
+        for name in EXTERA_MODULES:
+            code = (source / name).read_text(encoding="utf-8")
+            if name == "client_utils.py":
+                code = code.replace("from com.exteragram.messenger.plugins import PluginsController\n", "")
+            (python / name).write_text(code, encoding="utf-8")
+    for name, code in STUBS.items():
+        (python / name).write_text(code, encoding="utf-8")
+    for name, code in APPEND.items():
+        target = python / name
+        target.write_text(target.read_text(encoding="utf-8") + code, encoding="utf-8")
+    settings = python / "ui" / "settings.py"
+    settings.write_text(settings.read_text(encoding="utf-8").replace("builder.builder.setView(", "builder.set_view("), encoding="utf-8")
+
+
 def patch(upstream, read_text, write_text, replace_once, fail):
     def edit(path, old, new, what):
         write_text(path, replace_once(read_text(path), old, new, what))
@@ -1222,7 +1343,7 @@ def patch(upstream, read_text, write_text, replace_once, fail):
     for name, code in SDK.items():
         write_text(python / name, code)
     write_text(library / "build.gradle",
-               read_text(library / "build.gradle") + "\ndependencies {\n    implementation 'com.aliucord:Aliuhook:1.1.3'\n}\n")
+               read_text(library / "build.gradle") + "\ndependencies {\n    implementation 'com.aliucord:Aliuhook:1.1.4'\n}\n")
     write_text(upstream / "build.gradle",
                read_text(upstream / "build.gradle")
                + "\nconfigure([project(':TMessagesProj'), project(':TMessagesProj_App')]) {\n    repositories {\n"
@@ -1278,4 +1399,5 @@ def patch(upstream, read_text, write_text, replace_once, fail):
                + "\nandroid {\n    packagingOptions {\n        resources {\n"
                + "            excludes += ['META-INF/DEPENDENCIES', 'META-INF/versions/9/OSGI-INF/MANIFEST.MF']\n"
                + "        }\n    }\n}\n")
+    add_extera_sdk(python)
     print("MataGram plugin engine (stage 3) was applied.")
