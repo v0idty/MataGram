@@ -1168,7 +1168,7 @@ BasePlugin.add_hook = _add_hook
 
 # versions taken from exteraGram's TMessagesProj/build.gradle
 EXTERA_LIBRARIES = [
-    "com.squareup.okhttp3:okhttp:5.5.1",
+    "com.squareup.okhttp3:okhttp:4.12.0",
     "com.squareup.retrofit2:retrofit:3.0.0",
     "com.squareup.retrofit2:converter-gson:3.0.0",
     "com.google.code.gson:gson:2.15.0",
