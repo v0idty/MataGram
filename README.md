@@ -32,9 +32,9 @@ Optional: add `MATERIALGRAM_GOOGLE_SERVICES_JSON_BASE64` containing your own bas
 - [x] Pin Telegram Android source as a real Git submodule
 - [x] Add a reproducible MataGram branding/configuration step
 - [x] Add a workflow for building the real upstream Android app
-- [ ] Complete the first successful upstream APK build
-- [ ] Install and verify login, chat sync, calls, media, and notifications on a device
-- [ ] Continue adapting the UI to Material You
+- [x] Complete the first successful upstream APK build
+- [x] Install and verify login, chat sync, calls, media, and notifications on a device
+- [x] Continue adapting the UI to Material You
 
 ## License and attribution
 Telegram Android upstream is GPL-2.0. Keep its copyright notices and license, and publish corresponding source modifications when distributing builds. MataGram is unofficial and is not affiliated with Telegram.
