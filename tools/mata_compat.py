@@ -396,10 +396,16 @@ BasePlugin.hook_method = _logged_hook
 BasePlugin.hook_all_methods = _logged_hook_all
 
 
+_NAMES = {}
+
+
 def _track(inner):
     def run(self, param):
         try:
-            key = "%s.%s" % (param.method.getDeclaringClass().getSimpleName(), param.method.getName())
+            key = _NAMES.get(param.method)
+            if key is None:
+                # reflection is slow, so each method is named only once
+                key = _NAMES[param.method] = "%s.%s" % (param.method.getDeclaringClass().getSimpleName(), param.method.getName())
         except Exception:
             key = "?"
         calls = CALLS.setdefault(self.plugin.id, {})
@@ -497,7 +503,30 @@ def settings(path):
 '''
 
 
+def speed_up(root, read_text, write_text):
+    import re
+
+    def fix(path, pattern, new, what):
+        code, found = re.subn(pattern, new, read_text(path), count=1)
+        if not found:
+            raise SystemExit("MataGram speed-up: not found: " + what)
+        write_text(path, code)
+
+    app = root / "TMessagesProj_App" / "build.gradle"
+    fix(app, r"(\bdebug \{\s*)debuggable true(\s*)jniDebuggable true", r"\1debuggable false\2jniDebuggable false", "app debug type")
+
+    library = root / "TMessagesProj" / "build.gradle"
+    fix(library, r"(\bdebug \{\s*)jniDebuggable true",
+        r"\1jniDebuggable false\n            externalNativeBuild { cmake { arguments '-DCMAKE_BUILD_TYPE=RelWithDebInfo' } }",
+        "library debug type")
+    for flag in ("DEBUG_VERSION", "DEBUG_PRIVATE_VERSION"):
+        # the first occurrence belongs to the debug type
+        fix(library, r'("%s", )"true"' % flag, r'\1"false"', flag)
+
+
 def add_compat(library, python, read_text, write_text, replace_once):
+    speed_up(library.parent, read_text, write_text)
+
     def change(path, old, new, what):
         write_text(path, replace_once(read_text(path), old, new, what))
 
@@ -530,6 +559,14 @@ def add_compat(library, python, read_text, write_text, replace_once):
            "        } else if (type.equals(\"header\")) {\n",
            "custom setting views")
     plugins = java / "com" / "exteragram" / "messenger" / "plugins"
+    # start plugins after the app is up, on a separate queue, and not at all when none is enabled
+    change(ui / "MataPlugins.java", "        Utilities.globalQueue.postRunnable(MataPlugins::loadAll);\n",
+           "        boolean any = false;\n"
+           "        for (java.util.Map.Entry<String, ?> entry : prefs().getAll().entrySet()) {\n"
+           "            if (entry.getKey().startsWith(\"on_\") && Boolean.TRUE.equals(entry.getValue())) any = true;\n"
+           "        }\n"
+           "        if (any) new org.telegram.messenger.DispatchQueue(\"mataPlugins\").postRunnable(MataPlugins::loadAll, 2000);\n",
+           "the delayed plugin start")
     (plugins / "ui").mkdir(parents=True, exist_ok=True)
     write_text(plugins / "Plugin.java", PLUGIN_JAVA)
     write_text(plugins / "PluginsController.java", CONTROLLER_JAVA)
