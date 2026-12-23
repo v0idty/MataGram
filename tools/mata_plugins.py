@@ -123,16 +123,18 @@ import org.telegram.messenger.FileLog;
 import org.telegram.ui.ActionBar.BottomSheet;
 import org.telegram.ui.ActionBar.Theme;
 import java.io.File;
-import java.io.FileInputStream;
-import java.io.InputStream;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 /** Install sheet for a tapped .plugin file. The plugin code is not run to show it. */
 public final class MataPluginInstall {
-    private static String meta(String source, String key, String fallback) {
-        Matcher m = Pattern.compile("(?ms)^__" + key + "__\\s*=\\s*(\"\"\"|'{3}|\"|')(.*?)\\1").matcher(source);
-        return m.find() ? m.group(2).replace("\\n", "\n") : fallback;
+    // parsed with Python's ast, so multi-line strings in brackets work; the plugin is not run
+    private static String meta(File file, String key, String fallback) {
+        try {
+            String value = MataPlugins.loader().callAttr("read_meta", file.getAbsolutePath(), key).toString();
+            return value.isEmpty() ? fallback : value;
+        } catch (Throwable e) {
+            FileLog.e(e);
+            return fallback;
+        }
     }
 
     private static TextView text(Activity activity, String value, int size, int color) {
@@ -147,22 +149,11 @@ public final class MataPluginInstall {
 
     public static boolean show(Activity activity, File file, String fileName) {
         if (activity == null || fileName == null || !fileName.toLowerCase().endsWith(".plugin")) return false;
-        String source;
-        try (InputStream in = new FileInputStream(file)) {
-            byte[] data = new byte[(int) Math.min(file.length(), 2 * 1024 * 1024)];
-            int size = 0, read;
-            while (size < data.length && (read = in.read(data, size, data.length - size)) > 0) size += read;
-            source = new String(data, 0, size, "UTF-8");
-        } catch (Exception e) {
-            FileLog.e(e);
-            return false;
-        }
-
         LinearLayout box = new LinearLayout(activity);
         box.setOrientation(LinearLayout.VERTICAL);
-        box.addView(text(activity, meta(source, "name", fileName), 22, Theme.key_dialogTextBlack));
-        box.addView(text(activity, "Версия " + meta(source, "version", "?") + " • " + meta(source, "author", "автор не указан"), 14, Theme.key_dialogTextGray));
-        box.addView(text(activity, meta(source, "description", "Без описания"), 15, Theme.key_dialogTextBlack));
+        box.addView(text(activity, meta(file, "name", fileName), 22, Theme.key_dialogTextBlack));
+        box.addView(text(activity, "Версия " + meta(file, "version", "?") + " • " + meta(file, "author", "автор не указан"), 14, Theme.key_dialogTextGray));
+        box.addView(text(activity, meta(file, "description", "Без описания"), 15, Theme.key_dialogTextBlack));
         box.addView(text(activity, "Плагин получает полный доступ к аккаунту: может читать переписку и действовать от твоего имени. Ставь только от тех, кому доверяешь.", 13, Theme.key_text_RedRegular));
 
         CheckBox enable = new CheckBox(activity);
@@ -393,6 +384,7 @@ import android.view.View;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import com.chaquo.python.PyObject;
+import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.FileLog;
 import org.telegram.messenger.R;
 import org.telegram.ui.ActionBar.ActionBar;
@@ -403,6 +395,7 @@ import org.telegram.ui.Cells.HeaderCell;
 import org.telegram.ui.Cells.ShadowSectionCell;
 import org.telegram.ui.Cells.TextCheckCell;
 import org.telegram.ui.Cells.TextDetailSettingsCell;
+import org.telegram.ui.Cells.TextInfoPrivacyCell;
 import java.io.File;
 import java.util.List;
 
@@ -453,11 +446,24 @@ public class MataPluginSettingsActivity extends BaseFragment {
         }
     }
 
+    // plugins call this to redraw the screen after changing their settings
+    public void reloadSettings() {
+        if (list != null) AndroidUtilities.runOnUIThread(this::fill);
+    }
+
     private void add(Context context, PyObject item, int index) {
         String type = text(item, "type");
         View view;
+        String iconName = text(item, "icon");
+        int icon = iconName.isEmpty() ? 0 : context.getResources().getIdentifier(iconName, "drawable", context.getPackageName());
         if (type.equals("divider")) {
-            list.addView(new ShadowSectionCell(context));
+            if (text(item, "text").isEmpty()) {
+                list.addView(new ShadowSectionCell(context));
+            } else {
+                TextInfoPrivacyCell info = new TextInfoPrivacyCell(context);
+                info.setText(text(item, "text"));
+                list.addView(info);
+            }
             return;
         } else if (type.equals("header")) {
             HeaderCell cell = new HeaderCell(context);
@@ -466,7 +472,11 @@ public class MataPluginSettingsActivity extends BaseFragment {
         } else if (type.equals("switch")) {
             TextCheckCell cell = new TextCheckCell(context);
             boolean on = item.callAttr("get", "value").toBoolean();
-            cell.setTextAndCheck(text(item, "text"), on, true);
+            if (text(item, "subtext").isEmpty()) {
+                cell.setTextAndCheck(text(item, "text"), on, true);
+            } else {
+                cell.setTextAndValueAndCheck(text(item, "text"), text(item, "subtext"), on, true, true);
+            }
             cell.setOnClickListener(v -> set(index, !on));
             view = cell;
         } else {
@@ -477,13 +487,22 @@ public class MataPluginSettingsActivity extends BaseFragment {
                 CharSequence[] names = new CharSequence[options.size()];
                 for (int i = 0; i < names.length; i++) names[i] = options.get(i).toString();
                 int current = item.callAttr("get", "value").toInt();
-                cell.setTextAndValue(text(item, "text"), current >= 0 && current < names.length ? names[current] : "", true);
+                CharSequence chosen = current >= 0 && current < names.length ? names[current] : "";
+                if (icon != 0) {
+                    cell.setTextAndValueAndIcon(text(item, "text"), chosen, icon, true);
+                } else {
+                    cell.setTextAndValue(text(item, "text"), chosen, true);
+                }
                 cell.setOnClickListener(v -> showDialog(new AlertDialog.Builder(getParentActivity())
                         .setTitle(text(item, "text"))
                         .setItems(names, (d, which) -> set(index, which))
                         .create()));
             } else {
-                cell.setTextAndValue(text(item, "text"), text(item, "subtext"), true);
+                if (icon != 0) {
+                    cell.setTextAndValueAndIcon(text(item, "text"), text(item, "subtext"), icon, true);
+                } else {
+                    cell.setTextAndValue(text(item, "text"), text(item, "subtext"), true);
+                }
                 cell.setOnClickListener(v -> {
                     try {
                         MataPlugins.loader().callAttr("click", file.getAbsolutePath(), index, v);
@@ -560,19 +579,19 @@ def Header(text):
 
 
 def Divider(text=None):
-    return _item("divider", {"text": text})
+    return _item("divider", {"text": text or ""})
 
 
 def Switch(key, text, default, subtext=None, on_change=None, **extra):
-    return _item("switch", {"key": key, "text": text, "default": default, "on_change": on_change})
+    return _item("switch", dict(extra, key=key, text=text, default=default, subtext=subtext or "", on_change=on_change))
 
 
 def Selector(key, text, default, items, on_change=None, **extra):
-    return _item("selector", {"key": key, "text": text, "default": default, "items": items, "on_change": on_change})
+    return _item("selector", dict(extra, key=key, text=text, default=default, items=items, on_change=on_change))
 
 
 def Text(text, subtext=None, on_click=None, **extra):
-    return _item("text", {"text": text, "subtext": subtext or "", "on_click": on_click})
+    return _item("text", dict(extra, text=text, subtext=subtext or "", on_click=on_click))
 ''',
 'ui/alert.py': '''from java import dynamic_proxy, jclass
 
@@ -639,6 +658,18 @@ def read_id(path):
             if isinstance(value, str) and re.fullmatch(r"[A-Za-z][A-Za-z0-9_-]{1,31}", value):
                 return value
     raise ValueError("В файле нет правильного __id__")
+
+
+def read_meta(path, key):
+    with open(path, encoding="utf-8") as source:
+        tree = ast.parse(source.read())
+    for node in tree.body:
+        if isinstance(node, ast.Assign) and any(getattr(t, "id", None) == "__" + key + "__" for t in node.targets):
+            try:
+                return str(ast.literal_eval(node.value))
+            except ValueError:
+                return ""
+    return ""
 
 
 def load(path):
@@ -912,7 +943,9 @@ def _add_on_send_message_hook(self, *args, **kwargs):
         def before_hooked_method(self, param):
             if len(param.args) != 1:
                 return
-            result = plugin.on_send_message_hook(0, param.args[0])
+            from hook_utils import get_private_field
+            account = get_private_field(param.thisObject, "currentAccount")
+            result = plugin.on_send_message_hook(account, param.args[0])
             if result is not None and result.strategy == HookStrategy.CANCEL:
                 param.setResult(None)
 
@@ -1003,6 +1036,8 @@ def Input(key, text, default="", subtext=None, on_change=None, **extra):
         context = view.getContext()
         field = jclass("android.widget.EditText")(context)
         item = _item("input", {})
+        current = result.get("value", default)
+        field.setText("" if current is None else str(current))
         builder = AlertDialogBuilder(context).set_title(text)
         builder.builder.setView(field)
 
@@ -1011,7 +1046,7 @@ def Input(key, text, default="", subtext=None, on_change=None, **extra):
 
         builder.set_positive_button("OK", save).show()
 
-    result = _item("text", {"text": text, "subtext": subtext or "", "on_click": edit, "input_key": key, "input_change": on_change})
+    result = _item("text", dict(extra, text=text, subtext=subtext or "", on_click=edit, default=default, input_key=key, input_change=on_change))
     return result
 ''',
 'ui/bulletin.py': r'''from java import jclass
@@ -1041,7 +1076,10 @@ def settings(path):
     for item in items:
         key = item.get("input_key")
         if key is not None:
-            def save(value, key=key, change=item["input_change"]):
+            item["value"] = plugin.get_setting(key, item["default"])
+
+            def save(value, key=key, change=item["input_change"], item=item):
+                item["value"] = value
                 plugin.set_setting(key, value)
                 if change is not None:
                     change(value)
@@ -1166,6 +1204,66 @@ def _add_hook(self, name, match_substring=False, priority=0):
 
 BasePlugin.pre_request_hook = _pre_request_hook
 BasePlugin.add_hook = _add_hook
+'''
+
+
+# exteraGram SDK: on_updates_hook + on_update_hook for names registered with add_hook
+EXTRA['base_plugin.py'] += r'''
+
+def _on_updates_hook(self, container_name, account, updates):
+    return None
+
+
+def _on_update_hook(self, update_name, account, update):
+    return None
+
+
+_add_request_hook = BasePlugin.add_hook
+
+
+def _add_any_hook(self, name, match_substring=False, priority=0):
+    _add_request_hook(self, name, match_substring, priority)
+    if "_updates_hooked" in self.__dict__:
+        return
+    self._updates_hooked = True
+    plugin = self
+
+    def wanted(actual):
+        return any(n in actual if part else n == actual for n, part in plugin._requests)
+
+    def cancelled(result):
+        return result is not None and result.strategy == HookStrategy.CANCEL
+
+    class Updates:
+        def before_hooked_method(self, param):
+            from hook_utils import get_private_field
+            box = param.args[0]
+            account = get_private_field(param.thisObject, "currentAccount")
+            container = str(box.getClass().getSimpleName())
+            if wanted(container) and cancelled(plugin.on_updates_hook(container, account, box)):
+                param.setResult(None)
+                return
+            single = get_private_field(box, "update")
+            if single is not None:
+                actual = str(single.getClass().getSimpleName())
+                if wanted(actual) and cancelled(plugin.on_update_hook(actual, account, single)):
+                    param.setResult(None)
+                return
+            items = get_private_field(box, "updates")
+            if items is None:
+                return
+            for index in range(items.size() - 1, -1, -1):
+                update = items.get(index)
+                actual = str(update.getClass().getSimpleName())
+                if wanted(actual) and cancelled(plugin.on_update_hook(actual, account, update)):
+                    items.remove(update)
+
+    self.hook_all_methods(jclass("org.telegram.messenger.MessagesController"), "processUpdates", Updates())
+
+
+BasePlugin.on_updates_hook = _on_updates_hook
+BasePlugin.on_update_hook = _on_update_hook
+BasePlugin.add_hook = _add_any_hook
 '''
 
 
@@ -1400,4 +1498,9 @@ def patch(upstream, read_text, write_text, replace_once, fail):
                + "            excludes += ['META-INF/DEPENDENCIES', 'META-INF/versions/9/OSGI-INF/MANIFEST.MF']\n"
                + "        }\n    }\n}\n")
     add_extera_sdk(python)
-    print("MataGram plugin engine (stage 3) was applied.")
+    import mata_compat
+    mata_compat.add_compat(library, python, read_text, write_text, replace_once)
+    write_text(library / "build.gradle",
+               read_text(library / "build.gradle")
+               + "\nchaquopy {\n    defaultConfig {\n        pip {\n            install 'mutagen'\n        }\n    }\n}\n")
+    print("MataGram plugin engine (stage 4) was applied.")
