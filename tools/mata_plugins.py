@@ -45,9 +45,13 @@ public final class MataPlugins {
     public static void startIfEnabled() {
         if (!prefs().getBoolean("engine", false)) return;
         if (prefs().getBoolean("loading", false)) {
-            // the previous start crashed while loading plugins
-            prefs().edit().putBoolean("engine", false).putBoolean("loading", false).commit();
-            return;
+            // the previous start died while loading; one kill by the user or system is not a crash loop
+            final int fails = prefs().getInt("fails", 0) + 1;
+            prefs().edit().putInt("fails", fails).putBoolean("loading", false).commit();
+            if (fails >= 2) {
+                prefs().edit().putBoolean("engine", false).putInt("fails", 0).commit();
+                return;
+            }
         }
         Utilities.globalQueue.postRunnable(MataPlugins::loadAll);
     }
@@ -62,7 +66,7 @@ public final class MataPlugins {
                 if (prefs().getBoolean("on_" + file.getName(), false)) load(file);
             }
         }
-        prefs().edit().putBoolean("loading", false).commit();
+        prefs().edit().putBoolean("loading", false).putInt("fails", 0).commit();
     }
 
     /** Returns null on success, otherwise the error text. */
@@ -1502,5 +1506,5 @@ def patch(upstream, read_text, write_text, replace_once, fail):
     mata_compat.add_compat(library, python, read_text, write_text, replace_once)
     write_text(library / "build.gradle",
                read_text(library / "build.gradle")
-               + "\nchaquopy {\n    defaultConfig {\n        pip {\n            install 'mutagen'\n        }\n    }\n}\n")
+               + "\nchaquopy {\n    defaultConfig {\n        pip {\n            install 'mutagen'\n            install 'typing_extensions'\n            install 'qrcode'\n            install 'pytz'\n        }\n    }\n}\n")
     print("MataGram plugin engine (stage 4) was applied.")

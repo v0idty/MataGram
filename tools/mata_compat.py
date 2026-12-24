@@ -558,6 +558,7 @@ def add_compat(library, python, read_text, write_text, replace_once):
            "            list.addView(own);\n            return;\n"
            "        } else if (type.equals(\"header\")) {\n",
            "custom setting views")
+    import mata_features; mata_features.add_features(ui, read_text, write_text, replace_once)
     plugins = java / "com" / "exteragram" / "messenger" / "plugins"
     # start plugins after the app is up, on a separate queue, and not at all when none is enabled
     change(ui / "MataPlugins.java", "        Utilities.globalQueue.postRunnable(MataPlugins::loadAll);\n",
