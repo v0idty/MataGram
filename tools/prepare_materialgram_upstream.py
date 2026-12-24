@@ -5356,6 +5356,8 @@ def main() -> None:
     patch_materialgram_video()
     import mata_plugins
     mata_plugins.patch(UPSTREAM, read_text, write_text, replace_once, fail)
+    import mata_appearance
+    mata_appearance.patch(UPSTREAM, read_text, write_text, replace_once, fail)
 
     print("MaterialGram branding and package ID applied.")
     print("Telegram API credentials injected into the temporary build checkout (values hidden).")
