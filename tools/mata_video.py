@@ -236,3 +236,5 @@ def patch(upstream, read_text, write_text, replace_once, fail):
          '    <string name="MataVideoWallSub">Своё видео фоном чатов, до 720p и 50 МБ</string>\n</resources>',
          "video wallpaper strings")
     print("MataGram video wallpaper was applied.")
+    import mata_player
+    mata_player.patch(upstream, read_text, write_text, replace_once, fail)

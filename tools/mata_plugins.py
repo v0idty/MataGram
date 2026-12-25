@@ -210,7 +210,10 @@ import android.content.Intent;
 import android.view.View;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
+import android.widget.TextView;
+import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.R;
+import org.telegram.ui.Cells.HeaderCell;
 import org.telegram.ui.ActionBar.ActionBar;
 import org.telegram.ui.ActionBar.AlertDialog;
 import org.telegram.ui.ActionBar.BaseFragment;
@@ -248,7 +251,9 @@ public class MataPluginsActivity extends BaseFragment {
         list.removeAllViews();
         final boolean engine = MataPlugins.prefs().getBoolean("engine", false);
 
+        header(context, "Функции MataGram");
         TextCheckCell main = new TextCheckCell(context);
+        header(context, "Плагины");
         main.setBackgroundColor(Theme.getColor(Theme.key_windowBackgroundWhite));
         main.setTextAndCheck("Движок плагинов (бета)", engine, true);
         main.setOnClickListener(v -> {
@@ -280,33 +285,183 @@ public class MataPluginsActivity extends BaseFragment {
 
         File[] files = MataPlugins.dir().listFiles((d, name) -> name.endsWith(".py"));
         if (files == null) return;
+        dashboard(context, files);
+        search(context);
+        for (File file : files) card(context, file);
+    }
+
+    private LinearLayout panel(Context context) {
+        LinearLayout panel = new LinearLayout(context);
+        panel.setBackground(Theme.createRoundRectDrawable(AndroidUtilities.dp(18), Theme.getColor(Theme.key_windowBackgroundWhite)));
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-1, -2);
+        params.setMargins(AndroidUtilities.dp(12), AndroidUtilities.dp(10), AndroidUtilities.dp(12), 0);
+        list.addView(panel, params);
+        return panel;
+    }
+
+    private TextView mono(Context context, String value, int size, int color) {
+        TextView view = new TextView(context);
+        view.setText(value);
+        view.setTextSize(size);
+        view.setTypeface(android.graphics.Typeface.MONOSPACE, android.graphics.Typeface.BOLD);
+        view.setTextColor(Theme.getColor(color));
+        view.setGravity(android.view.Gravity.CENTER);
+        return view;
+    }
+
+    // installed / active / errors-free counters in a terminal style
+    private void dashboard(Context context, File[] files) {
+        int active = 0;
         for (File file : files) {
-            final boolean on = MataPlugins.prefs().getBoolean("on_" + file.getName(), false);
-            TextCheckCell cell = new TextCheckCell(context);
-            cell.setBackgroundColor(Theme.getColor(Theme.key_windowBackgroundWhite));
-            cell.setTextAndCheck(file.getName().replace(".py", ""), on, true);
-            cell.setOnClickListener(v -> {
-                if (on) {
-                    MataPlugins.unload(file);
-                } else {
-                    String error = MataPlugins.load(file);
-                    if (error != null) {
-                        message("Плагин не запустился:\n" + error);
-                        return;
+            if (MataPlugins.prefs().getBoolean("on_" + file.getName(), false)) active++;
+        }
+        LinearLayout panel = panel(context);
+        panel.setPadding(0, AndroidUtilities.dp(14), 0, AndroidUtilities.dp(14));
+        String[][] stats = {{String.valueOf(files.length), "установлено"}, {String.valueOf(active), "активно"},
+                {String.valueOf(files.length - active), "выключено"}};
+        for (String[] stat : stats) {
+            LinearLayout column = new LinearLayout(context);
+            column.setOrientation(LinearLayout.VERTICAL);
+            column.addView(mono(context, stat[0], 26, Theme.key_windowBackgroundWhiteBlueText));
+            column.addView(mono(context, stat[1], 11, Theme.key_windowBackgroundWhiteGrayText));
+            panel.addView(column, new LinearLayout.LayoutParams(0, -2, 1f));
+        }
+    }
+
+    private void search(Context context) {
+        android.widget.EditText field = new android.widget.EditText(context);
+        field.setHint("Поиск плагинов");
+        field.setSingleLine(true);
+        field.setTextSize(15);
+        field.setBackground(null);
+        field.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText));
+        field.setHintTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteGrayText));
+        field.setPadding(AndroidUtilities.dp(18), AndroidUtilities.dp(12), AndroidUtilities.dp(18), AndroidUtilities.dp(12));
+        panel(context).addView(field, new LinearLayout.LayoutParams(-1, -2));
+        field.addTextChangedListener(new android.text.TextWatcher() {
+            public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
+            public void onTextChanged(CharSequence s, int start, int before, int count) {}
+            public void afterTextChanged(android.text.Editable s) {
+                String query = s.toString().trim().toLowerCase();
+                for (int i = 0; i < list.getChildCount(); i++) {
+                    View child = list.getChildAt(i);
+                    if (child.getTag() instanceof String) {
+                        child.setVisibility(((String) child.getTag()).contains(query) ? View.VISIBLE : View.GONE);
                     }
                 }
-                MataPlugins.prefs().edit().putBoolean("on_" + file.getName(), !on).commit();
-                fill();
-            });
-            list.addView(cell);
-            if (on) {
-                TextSettingsCell options = new TextSettingsCell(context);
-                options.setBackgroundColor(Theme.getColor(Theme.key_windowBackgroundWhite));
-                options.setText("Настройки " + file.getName().replace(".py", ""), true);
-                options.setOnClickListener(v -> presentFragment(new MataPluginSettingsActivity(file)));
-                list.addView(options);
             }
+        });
+    }
+
+    private void header(Context context, String title) {
+        HeaderCell cell = new HeaderCell(context);
+        cell.setBackgroundColor(Theme.getColor(Theme.key_windowBackgroundWhite));
+        cell.setText(title);
+        list.addView(cell);
+    }
+
+    private static String meta(File file, String key, String fallback) {
+        try {
+            String value = MataPlugins.loader().callAttr("read_meta", file.getAbsolutePath(), key).toString();
+            return value.isEmpty() ? fallback : value;
+        } catch (Throwable e) {
+            return fallback;
         }
+    }
+
+    private void card(Context context, File file) {
+        final boolean on = MataPlugins.prefs().getBoolean("on_" + file.getName(), false);
+        final String name = meta(file, "name", file.getName().replace(".py", ""));
+
+        LinearLayout card = new LinearLayout(context);
+        card.setOrientation(LinearLayout.VERTICAL);
+        card.setBackground(Theme.createRoundRectDrawable(AndroidUtilities.dp(18), Theme.getColor(Theme.key_windowBackgroundWhite)));
+
+        TextCheckCell title = new TextCheckCell(context);
+        title.setTextAndValueAndCheck(name, "Версия " + meta(file, "version", "?") + " • " + meta(file, "author", "автор не указан"), on, true, false);
+        title.setOnClickListener(v -> {
+            if (on) {
+                MataPlugins.unload(file);
+            } else {
+                String error = MataPlugins.load(file);
+                if (error != null) {
+                    message("Плагин не запустился:\n" + error);
+                    return;
+                }
+            }
+            MataPlugins.prefs().edit().putBoolean("on_" + file.getName(), !on).commit();
+            fill();
+        });
+        card.setTag((name + " " + file.getName()).toLowerCase());
+
+        LinearLayout top = new LinearLayout(context);
+        top.setGravity(android.view.Gravity.CENTER_VERTICAL);
+        TextView icon = mono(context, name.substring(0, name.offsetByCodePoints(0, 1)).toUpperCase(), 18, Theme.key_featuredStickers_buttonText);
+        int[] colors = {0xFF4C8DF6, 0xFF35B37E, 0xFFE5679A, 0xFF9B72F2, 0xFFEF8E3B, 0xFF22A7B8};
+        icon.setTextColor(0xFFFFFFFF);
+        icon.setBackground(Theme.createRoundRectDrawable(AndroidUtilities.dp(14), colors[(file.getName().hashCode() & 0x7fffffff) % colors.length]));
+        LinearLayout.LayoutParams iconParams = new LinearLayout.LayoutParams(AndroidUtilities.dp(44), AndroidUtilities.dp(44));
+        iconParams.leftMargin = AndroidUtilities.dp(14);
+        top.addView(icon, iconParams);
+        top.addView(title, new LinearLayout.LayoutParams(0, -2, 1f));
+        card.addView(top);
+
+        TextView status = mono(context, on ? "● РАБОТАЕТ" : "○ ВЫКЛЮЧЕН", 11,
+                on ? Theme.key_windowBackgroundWhiteGreenText : Theme.key_windowBackgroundWhiteGrayText);
+        status.setGravity(android.view.Gravity.LEFT);
+        status.setPadding(AndroidUtilities.dp(21), 0, AndroidUtilities.dp(21), AndroidUtilities.dp(4));
+        card.addView(status);
+
+        TextView about = new TextView(context);
+        about.setText(meta(file, "description", "Без описания"));
+        about.setTextSize(14);
+        about.setMaxLines(3);
+        about.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        about.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteGrayText));
+        about.setPadding(AndroidUtilities.dp(21), 0, AndroidUtilities.dp(21), AndroidUtilities.dp(8));
+        card.addView(about);
+
+        LinearLayout actions = new LinearLayout(context);
+        actions.setPadding(AndroidUtilities.dp(9), 0, AndroidUtilities.dp(9), AndroidUtilities.dp(6));
+        if (on) {
+            action(context, actions, "Настройки", Theme.key_windowBackgroundWhiteBlueText, () -> presentFragment(new MataPluginSettingsActivity(file)));
+        }
+        action(context, actions, "Лог", Theme.key_windowBackgroundWhiteBlueText, () -> {
+            try {
+                AndroidUtilities.addToClipboard(MataPlugins.loader().callAttr("report_text", file.getAbsolutePath()).toString());
+                message("Лог скопирован в буфер обмена");
+            } catch (Throwable e) {
+                message("Не удалось собрать лог: " + e.getMessage());
+            }
+        });
+        action(context, actions, "Удалить", Theme.key_text_RedRegular, () -> remove(file, name));
+        card.addView(actions);
+
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-1, -2);
+        params.setMargins(AndroidUtilities.dp(12), AndroidUtilities.dp(10), AndroidUtilities.dp(12), 0);
+        list.addView(card, params);
+    }
+
+    private void action(Context context, LinearLayout row, String label, int color, Runnable run) {
+        TextView button = new TextView(context);
+        button.setText(label);
+        button.setTextSize(15);
+        button.setTypeface(AndroidUtilities.bold());
+        button.setTextColor(Theme.getColor(color));
+        button.setPadding(AndroidUtilities.dp(12), AndroidUtilities.dp(10), AndroidUtilities.dp(12), AndroidUtilities.dp(10));
+        button.setOnClickListener(v -> run.run());
+        row.addView(button);
+    }
+
+    private void remove(File file, String name) {
+        showDialog(new AlertDialog.Builder(getParentActivity()).setTitle("Удалить плагин").setMessage("Удалить «" + name + "»?")
+                .setPositiveButton("Удалить", (d, w) -> {
+                    MataPlugins.unload(file);
+                    MataPlugins.prefs().edit().remove("on_" + file.getName()).commit();
+                    file.delete();
+                    fill();
+                })
+                .setNegativeButton("Отмена", null).create());
     }
 
     private void message(String text) {
@@ -680,6 +835,9 @@ def load(path):
     if path in _loaded:
         return
     name = "mata_plugin_" + read_id(path).replace("-", "_")
+    # the scope lets extera_utils.lifecycle cancel the plugin's callbacks on unload
+    from extera_utils import lifecycle
+    lifecycle.begin(read_id(path))
     spec = importlib.util.spec_from_file_location(name, path)
     module = importlib.util.module_from_spec(spec)
     sys.modules[name] = module
@@ -705,6 +863,8 @@ def unload(path):
             plugin.on_plugin_unload()
         finally:
             plugin.unhook_all()
+            from extera_utils import lifecycle
+            lifecycle.stop(plugin.id)
 
 
 def settings(path):
@@ -1297,44 +1457,27 @@ EXTERA_COMMIT = "b4d852f48f2734a0bee1a74a0939be621612262a"
 EXTERA_MODULES = [
     "client_utils.py", "hook_utils.py", "markdown_utils.py",
     "ui/alert.py", "ui/bulletin.py", "extera_utils/text_formatting.py",
+    "extera_utils/lifecycle.py", "extera_utils/get_caller.py",
+    "log_utils.py", "extera_utils/metadata_parser.py",
 ]
 
 STUBS = {
     "_sdk_version.py": '__version__ = "1.4.6.5"\nversion = (1, 4, 6, 5)\nversion_str = __version__\nbeta = __beta__ = False\n\n\nclass Z:\n    @staticmethod\n    def c():\n        pass\n',
     "extera_utils/__init__.py": "",
-    "extera_utils/get_caller.py": "def get_plugin_id(fn=None):\n    return None, None\n",
-    "extera_utils/lifecycle.py": """class _Bound:
-    def __init__(self, fn):
-        self.fn, self.cancelled, self._cancel = fn, False, None
-
-    def __call__(self, *args):
-        if not self.cancelled:
-            return self.fn(*args)
-
-    def set_cancel(self, cancel):
-        self._cancel = cancel
-
-    def cancel(self):
-        self.cancelled = True
-        if self._cancel is not None:
-            self._cancel()
-
-
-def bind_request(fn):
-    return _Bound(fn)
-
-
-def bind_task(fn, **extra):
-    return _Bound(fn)
-
-
-def capture_scope(fn=None):
-    return None
-""",
 }
 
 APPEND = {
     "android_utils.py": """
+
+# like the real SDK: the returned callback can be cancelled and dies with the plugin
+def run_on_ui_thread(func, delay=0):
+    from extera_utils.lifecycle import bind_task
+    utilities = jclass("org.telegram.messenger.AndroidUtilities")
+    callback = bind_task(func, once=True)
+    runnable = _Run(callback)
+    utilities.runOnUIThread(runnable, int(delay))
+    callback.set_cancel(lambda: utilities.cancelRunOnUIThread(runnable))
+    return callback
 
 def R(func):
     return _Run(func)
@@ -1506,5 +1649,5 @@ def patch(upstream, read_text, write_text, replace_once, fail):
     mata_compat.add_compat(library, python, read_text, write_text, replace_once)
     write_text(library / "build.gradle",
                read_text(library / "build.gradle")
-               + "\nchaquopy {\n    defaultConfig {\n        pip {\n            install 'mutagen'\n            install 'typing_extensions'\n            install 'qrcode'\n            install 'pytz'\n        }\n    }\n}\n")
+               + "\nchaquopy {\n    defaultConfig {\n        pip {\n            install 'mutagen'\n            install 'typing_extensions'\n            install 'qrcode'\n            install 'pytz'\n            install 'markdown'\n            install 'emoji'\n            install 'xmltodict'\n            install 'humanize'\n            install 'pycryptodome'\n            install 'httpx'\n            install 'jinja2'\n            install 'attrs'\n            install 'tabulate'\n            install 'colorama'\n            install 'websocket-client'\n        }\n    }\n}\n")
     print("MataGram plugin engine (stage 4) was applied.")
