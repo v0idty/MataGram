@@ -68,3 +68,5 @@ def patch(upstream, read_text, write_text, replace_once, fail):
          "CharSequence newString = " + BADGE + "UserObject.getUserName(user), user.id);",
          "the profile badge")
     print("MataGram developer badge was added to more screens.")
+    import mata_loading
+    mata_loading.patch(upstream, read_text, write_text, replace_once, fail)

@@ -29,54 +29,47 @@ public class MataFeatures {
 }
 '''
 
-# client features live on their own screen, not among the plugins
-FEATURES_JAVA = r'''package org.telegram.ui;
+# row id, constant, preference key, title, subtitle, shape; titles are short so they are not cut off
+MAIN_ROWS = [
+    (122, "ROW_CONFIRM_STICKER", "f_confirm_sticker", "Подтверждать отправку", "Стикеры и GIF", "COOKIE"),
+    (123, "ROW_CONFIRM_VOICE", "f_confirm_voice", "Прослушать сначала", "Голосовые и кружки", "SUN"),
+    (124, "ROW_BACK_CAMERA", "f_back_camera", "Задняя камера", "Кружки с основной камеры", "CLOVER"),
+    (125, "ROW_NO_NEXT_CHANNEL", "f_no_next_channel", "Не листать каналы", "Без перехода свайпом вверх", "BURST"),
+]
 
-import android.content.Context;
-import android.view.View;
-import android.widget.LinearLayout;
-import android.widget.ScrollView;
-import org.telegram.messenger.R;
-import org.telegram.ui.ActionBar.ActionBar;
-import org.telegram.ui.ActionBar.BaseFragment;
-import org.telegram.ui.ActionBar.Theme;
-import org.telegram.ui.Cells.TextCheckCell;
 
-public class MataFeaturesActivity extends BaseFragment {
-    @Override
-    public View createView(Context context) {
-        actionBar.setBackButtonImage(R.drawable.ic_ab_back);
-        actionBar.setTitle("Функции MaterialGram");
-        actionBar.setActionBarMenuOnItemClick(new ActionBar.ActionBarMenuOnItemClick() {
-            @Override
-            public void onItemClick(int id) {
-                if (id == -1) finishFragment();
-            }
-        });
-        ScrollView scroll = new ScrollView(context);
-        scroll.setBackgroundColor(Theme.getColor(Theme.key_windowBackgroundGray));
-        LinearLayout list = new LinearLayout(context);
-        list.setOrientation(LinearLayout.VERTICAL);
-        scroll.addView(list);
-        String[][] features = {{"f_confirm_sticker", "Подтверждать стикеры и GIF"},
-                {"f_confirm_voice", "Прослушать голосовое и кружок перед отправкой"}, {"f_back_camera", "Кружки с задней камеры"},
-                {"f_no_next_channel", "Не переходить к следующему каналу"}};
-        for (String[] item : features) {
-            TextCheckCell toggle = new TextCheckCell(context);
-            toggle.setBackgroundColor(Theme.getColor(Theme.key_windowBackgroundWhite));
-            toggle.setTextAndCheck(item[1], MataFeatures.on(item[0]), true);
-            toggle.setOnClickListener(v -> {
-                boolean enabled = !MataFeatures.on(item[0]);
-                MataPlugins.prefs().edit().putBoolean(item[0], enabled).apply();
-                toggle.setChecked(enabled);
-            });
-            list.addView(toggle);
-        }
-        fragmentView = scroll;
-        return fragmentView;
-    }
-}
-'''
+def add_main_rows(screen, read_text, write_text, replace_once):
+    """Put the client features on the General page, in the same style as its other switches."""
+    def before(anchor, new, what):
+        write_text(screen, replace_once(read_text(screen), anchor, new + anchor, what))
+
+    before("    private static final int ROW_CAT_PLUGINS = 120;\n",
+           "".join(f"    private static final int {name} = {number};\n" for number, name, *_ in MAIN_ROWS),
+           "the feature row ids")
+    before("            rows.add(ROW_SEEK_DURATION);\n",
+           "".join(f"            rows.add({name});\n" for _, name, *_ in MAIN_ROWS),
+           "the feature rows")
+    before("        } else if (id == ROW_NO_TAIL) {\n",
+           "".join(f"        }} else if (id == {name}) {{\n"
+                   f"            MataPlugins.prefs().edit().putBoolean(\"{key}\", !MataFeatures.on(\"{key}\")).apply();\n"
+                   f"            adapter.notifyItemChanged(position);\n"
+                   for _, name, key, *_ in MAIN_ROWS),
+           "the feature clicks")
+    before("                case ROW_MAIN_INFO: info(",
+           "".join(f"                case {name}: ((MaterialGramCategoryCell) holder.itemView).setToggle(\"{title}\", \"{sub}\", "
+                   f"R.drawable.mg_icon_chats, MaterialGramShapes.{shape}, MataFeatures.on(\"{key}\"), "
+                   f"position + 1 < rows.size() && isToggleRow(rows.get(position + 1))); break;\n"
+                   for _, name, key, title, sub, shape in MAIN_ROWS),
+           "the feature bindings")
+    before("                case ROW_HUB: return TYPE_HUB;\n",
+           "".join(f"                case {name}:\n" for _, name, *_ in MAIN_ROWS) + "                    return TYPE_TOGGLE;\n",
+           "the feature view types")
+    # both the clickable check and the divider check start the same way
+    start = "return id == ROW_NAV_TOGGLE"
+    code = read_text(screen)
+    if code.count(start) != 2:
+        raise SystemExit("MataGram: expected two toggle lists, found %d" % code.count(start))
+    write_text(screen, code.replace(start, "return (id >= ROW_CONFIRM_STICKER && id <= ROW_NO_NEXT_CHANNEL) || id == ROW_NAV_TOGGLE"))
 
 
 def add_features(ui, read_text, write_text, replace_once):
@@ -84,22 +77,7 @@ def add_features(ui, read_text, write_text, replace_once):
         write_text(path, replace_once(read_text(path), old, new, what))
 
     write_text(ui / "MataFeatures.java", CONFIRM_JAVA)
-    write_text(ui / "MataFeaturesActivity.java", FEATURES_JAVA)
-    hub = ui / "MaterialGramSettingsActivity.java"
-    change(hub, "    private static final int ROW_CAT_PLUGINS = 120;\n",
-           "    private static final int ROW_CAT_PLUGINS = 120;\n    private static final int ROW_CAT_FEATURES = 121;\n",
-           "the features row id")
-    change(hub, "            rows.add(ROW_CAT_PLUGINS);\n",
-           "            rows.add(ROW_CAT_FEATURES);\n            rows.add(ROW_CAT_PLUGINS);\n", "the features row")
-    change(hub, "        } else if (id == ROW_CAT_PLUGINS) {\n",
-           "        } else if (id == ROW_CAT_FEATURES) {\n            presentFragment(new MataFeaturesActivity());\n        } else if (id == ROW_CAT_PLUGINS) {\n",
-           "the features row click")
-    change(hub, "                case ROW_CAT_PLUGINS:\n                    ((",
-           "                case ROW_CAT_FEATURES:\n                    ((MaterialGramCategoryCell) holder.itemView).set(\"Функции\", null, R.drawable.mg_icon_source, MaterialGramShapes.COOKIE, true, false);\n                    break;\n                case ROW_CAT_PLUGINS:\n                    ((",
-           "the features row binding")
-    change(hub, "                case ROW_CAT_PLUGINS:\n                case ",
-           "                case ROW_CAT_PLUGINS:\n                case ROW_CAT_FEATURES:\n                case ",
-           "the features row type")
+    add_main_rows(ui / "MaterialGramSettingsActivity.java", read_text, write_text, replace_once)
 
     # ID in the profile menu
     profile = ui / "ProfileActivity.java"
