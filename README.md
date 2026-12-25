@@ -118,7 +118,7 @@ Future development focuses on:
 ## Links
 
 - **GitHub Repository:** https://github.com/V0idty/MataGram
-- **Telegram Channel:** https://t.me/voidty_messenger
+- **Telegram Channel:** https://t.me/MataaGram
 
 ---
 
