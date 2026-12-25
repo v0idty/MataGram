@@ -8,6 +8,8 @@ on:
     paths:
       - 'tools/prepare_materialgram_upstream.py'
       - 'tools/mata_plugins.py'
+      - 'tools/mata_compat.py'
+      - 'tools/mata_features.py'
       - '.github/workflows/materialgram-apk.yml'
 
 permissions:

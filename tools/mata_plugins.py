@@ -24,6 +24,34 @@ import java.io.InputStream;
 
 public final class MataPlugins {
     private static boolean started;
+    private static org.telegram.messenger.DispatchQueue queue;
+
+    // one background queue for all plugin work, so the interface never waits for Python
+    public static synchronized org.telegram.messenger.DispatchQueue queue() {
+        if (queue == null) queue = new org.telegram.messenger.DispatchQueue("mataPlugins");
+        return queue;
+    }
+
+    /** name, version, author, description; null until readMeta has run for this file. */
+    public static String[] cachedMeta(File file) {
+        String raw = prefs().getString("meta_" + file.getName(), null);
+        if (raw == null) return null;
+        String[] parts = raw.split("\u001f", -1);
+        String stamp = file.lastModified() + ":" + file.length();
+        if (parts.length != 5 || !parts[0].equals(stamp)) return null;
+        return new String[]{parts[1], parts[2], parts[3], parts[4]};
+    }
+
+    public static void readMeta(File file) {
+        String values;
+        try {
+            values = loader().callAttr("read_all_meta", file.getAbsolutePath()).toString();
+        } catch (Throwable e) {
+            FileLog.e(e);
+            values = "\u001f\u001f\u001f";
+        }
+        prefs().edit().putString("meta_" + file.getName(), file.lastModified() + ":" + file.length() + "\u001f" + values).commit();
+    }
 
     public static SharedPreferences prefs() {
         return ApplicationLoader.applicationContext.getSharedPreferences("mata_plugins", Context.MODE_PRIVATE);
@@ -35,11 +63,26 @@ public final class MataPlugins {
         return dir;
     }
 
+    private static final Object PYTHON_LOCK = new Object();
+
     static PyObject loader() {
-        if (!Python.isStarted()) {
-            Python.start(new AndroidPlatform(ApplicationLoader.applicationContext));
+        synchronized (PYTHON_LOCK) {
+            if (!Python.isStarted()) {
+                Python.start(new AndroidPlatform(ApplicationLoader.applicationContext));
+            }
         }
         return Python.getInstance().getModule("mata_loader");
+    }
+
+    // starts Python ahead of time, so the first switch or install does not pay for it
+    public static void warmUp() {
+        queue().postRunnable(() -> {
+            try {
+                loader().callAttr("preload");
+            } catch (Throwable e) {
+                FileLog.e(e);
+            }
+        });
     }
 
     public static void startIfEnabled() {
@@ -185,9 +228,13 @@ public final class MataPluginInstall {
                 String result = "Плагин установлен";
                 if (enable.isChecked()) {
                     MataPlugins.prefs().edit().putBoolean("engine", true).putBoolean("loading", true).commit();
-                    String error = MataPlugins.load(target);
-                    MataPlugins.prefs().edit().putBoolean("loading", false).putBoolean("on_" + target.getName(), error == null).commit();
-                    if (error != null) result = "Установлен, но не запустился: " + error;
+                    final android.content.Context app = activity.getApplicationContext();
+                    MataPlugins.queue().postRunnable(() -> {
+                        String error = MataPlugins.load(target);
+                        MataPlugins.prefs().edit().putBoolean("loading", false).putBoolean("on_" + target.getName(), error == null).commit();
+                        AndroidUtilities.runOnUIThread(() -> Toast.makeText(app, error == null ? "Плагин запущен" : "Установлен, но не запустился: " + error, Toast.LENGTH_LONG).show());
+                    });
+                    result = "Плагин установлен, запускается…";
                 }
                 Toast.makeText(activity, result, Toast.LENGTH_LONG).show();
                 sheet.dismiss();
@@ -225,6 +272,8 @@ import java.io.File;
 public class MataPluginsActivity extends BaseFragment {
     private static final int PICK = 7311;
     private LinearLayout list;
+    private static final java.util.HashSet<String> busy = new java.util.HashSet<>();
+    private boolean reading;
 
     @Override
     public View createView(Context context) {
@@ -251,7 +300,6 @@ public class MataPluginsActivity extends BaseFragment {
         list.removeAllViews();
         final boolean engine = MataPlugins.prefs().getBoolean("engine", false);
 
-        header(context, "Функции MataGram");
         TextCheckCell main = new TextCheckCell(context);
         header(context, "Плагины");
         main.setBackgroundColor(Theme.getColor(Theme.key_windowBackgroundWhite));
@@ -271,6 +319,7 @@ public class MataPluginsActivity extends BaseFragment {
         });
         list.addView(main);
         if (!engine) return;
+        MataPlugins.warmUp();
 
         TextSettingsCell add = new TextSettingsCell(context);
         add.setBackgroundColor(Theme.getColor(Theme.key_windowBackgroundWhite));
@@ -288,6 +337,44 @@ public class MataPluginsActivity extends BaseFragment {
         dashboard(context, files);
         search(context);
         for (File file : files) card(context, file);
+        readMissing(files);
+    }
+
+    private void readMissing(File[] files) {
+        if (reading) return;
+        final java.util.ArrayList<File> missing = new java.util.ArrayList<>();
+        for (File file : files) {
+            if (MataPlugins.cachedMeta(file) == null) missing.add(file);
+        }
+        if (missing.isEmpty()) return;
+        reading = true;
+        MataPlugins.queue().postRunnable(() -> {
+            for (File file : missing) MataPlugins.readMeta(file);
+            AndroidUtilities.runOnUIThread(() -> {
+                reading = false;
+                fill();
+            });
+        });
+    }
+
+    private void toggle(File file, boolean on) {
+        if (!busy.add(file.getName())) return;
+        fill();
+        MataPlugins.queue().postRunnable(() -> {
+            String error = null;
+            if (on) {
+                MataPlugins.unload(file);
+            } else {
+                error = MataPlugins.load(file);
+            }
+            if (error == null) MataPlugins.prefs().edit().putBoolean("on_" + file.getName(), !on).commit();
+            final String failed = error;
+            AndroidUtilities.runOnUIThread(() -> {
+                busy.remove(file.getName());
+                fill();
+                if (failed != null && getParentActivity() != null) message("Плагин не запустился:\n" + failed);
+            });
+        });
     }
 
     private LinearLayout panel(Context context) {
@@ -360,38 +447,23 @@ public class MataPluginsActivity extends BaseFragment {
         list.addView(cell);
     }
 
-    private static String meta(File file, String key, String fallback) {
-        try {
-            String value = MataPlugins.loader().callAttr("read_meta", file.getAbsolutePath(), key).toString();
-            return value.isEmpty() ? fallback : value;
-        } catch (Throwable e) {
-            return fallback;
-        }
+    private static String or(String[] meta, int index, String fallback) {
+        return meta == null || meta[index].isEmpty() ? fallback : meta[index];
     }
 
     private void card(Context context, File file) {
         final boolean on = MataPlugins.prefs().getBoolean("on_" + file.getName(), false);
-        final String name = meta(file, "name", file.getName().replace(".py", ""));
+        final String[] meta = MataPlugins.cachedMeta(file);
+        final String name = or(meta, 0, file.getName().replace(".py", ""));
+        final boolean working = busy.contains(file.getName());
 
         LinearLayout card = new LinearLayout(context);
         card.setOrientation(LinearLayout.VERTICAL);
         card.setBackground(Theme.createRoundRectDrawable(AndroidUtilities.dp(18), Theme.getColor(Theme.key_windowBackgroundWhite)));
 
         TextCheckCell title = new TextCheckCell(context);
-        title.setTextAndValueAndCheck(name, "Версия " + meta(file, "version", "?") + " • " + meta(file, "author", "автор не указан"), on, true, false);
-        title.setOnClickListener(v -> {
-            if (on) {
-                MataPlugins.unload(file);
-            } else {
-                String error = MataPlugins.load(file);
-                if (error != null) {
-                    message("Плагин не запустился:\n" + error);
-                    return;
-                }
-            }
-            MataPlugins.prefs().edit().putBoolean("on_" + file.getName(), !on).commit();
-            fill();
-        });
+        title.setTextAndValueAndCheck(name, "Версия " + or(meta, 1, "?") + " • " + or(meta, 2, "автор не указан"), on, true, false);
+        title.setOnClickListener(v -> toggle(file, on));
         card.setTag((name + " " + file.getName()).toLowerCase());
 
         LinearLayout top = new LinearLayout(context);
@@ -406,14 +478,14 @@ public class MataPluginsActivity extends BaseFragment {
         top.addView(title, new LinearLayout.LayoutParams(0, -2, 1f));
         card.addView(top);
 
-        TextView status = mono(context, on ? "● РАБОТАЕТ" : "○ ВЫКЛЮЧЕН", 11,
+        TextView status = mono(context, working ? (on ? "◌ ВЫКЛЮЧАЕТСЯ…" : "◌ ЗАПУСКАЕТСЯ…") : on ? "● РАБОТАЕТ" : "○ ВЫКЛЮЧЕН", 11,
                 on ? Theme.key_windowBackgroundWhiteGreenText : Theme.key_windowBackgroundWhiteGrayText);
         status.setGravity(android.view.Gravity.LEFT);
         status.setPadding(AndroidUtilities.dp(21), 0, AndroidUtilities.dp(21), AndroidUtilities.dp(4));
         card.addView(status);
 
         TextView about = new TextView(context);
-        about.setText(meta(file, "description", "Без описания"));
+        about.setText(or(meta, 3, meta == null ? "Читаю описание…" : "Без описания"));
         about.setTextSize(14);
         about.setMaxLines(3);
         about.setEllipsize(android.text.TextUtils.TruncateAt.END);
@@ -457,7 +529,7 @@ public class MataPluginsActivity extends BaseFragment {
         showDialog(new AlertDialog.Builder(getParentActivity()).setTitle("Удалить плагин").setMessage("Удалить «" + name + "»?")
                 .setPositiveButton("Удалить", (d, w) -> {
                     MataPlugins.unload(file);
-                    MataPlugins.prefs().edit().remove("on_" + file.getName()).commit();
+                    MataPlugins.prefs().edit().remove("on_" + file.getName()).remove("meta_" + file.getName()).commit();
                     file.delete();
                     fill();
                 })
@@ -799,6 +871,7 @@ class AlertDialogBuilder:
 
 LOADER = '''import ast
 import importlib.util
+import os
 import re
 import sys
 
@@ -806,9 +879,28 @@ from base_plugin import BasePlugin
 
 _loaded = {}
 _shown = {}
+_ids = {}
+
+
+def preload():
+    # common SDK modules are imported before the first plugin asks for them
+    for module in ("android_utils", "client_utils", "hook_utils", "ui.settings", "ui.alert", "ui.bulletin", "requests"):
+        try:
+            importlib.import_module(module)
+        except Exception:
+            pass
 
 
 def read_id(path):
+    # one start asks for the id several times; parse the file only once
+    info = os.stat(path)
+    key = (path, info.st_mtime_ns, info.st_size)
+    if key not in _ids:
+        _ids[key] = _parse_id(path)
+    return _ids[key]
+
+
+def _parse_id(path):
     with open(path, encoding="utf-8") as source:
         tree = ast.parse(source.read())
     for node in tree.body:
@@ -829,6 +921,22 @@ def read_meta(path, key):
             except ValueError:
                 return ""
     return ""
+
+
+def read_all_meta(path):
+    with open(path, encoding="utf-8") as source:
+        tree = ast.parse(source.read())
+    found = {}
+    for node in tree.body:
+        if isinstance(node, ast.Assign):
+            for target in node.targets:
+                key = getattr(target, "id", None)
+                if key in ("__name__", "__version__", "__author__", "__description__"):
+                    try:
+                        found[key] = str(ast.literal_eval(node.value)).replace(chr(31), " ")
+                    except ValueError:
+                        pass
+    return chr(31).join(found.get("__%s__" % key, "") for key in ("name", "version", "author", "description"))
 
 
 def load(path):

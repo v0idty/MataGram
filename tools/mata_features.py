@@ -29,21 +29,53 @@ public class MataFeatures {
 }
 '''
 
-SWITCHES = '''        String[][] features = {{"f_confirm_sticker", "Подтверждать стикеры и GIF"},
+# client features live on their own screen, not among the plugins
+FEATURES_JAVA = r'''package org.telegram.ui;
+
+import android.content.Context;
+import android.view.View;
+import android.widget.LinearLayout;
+import android.widget.ScrollView;
+import org.telegram.messenger.R;
+import org.telegram.ui.ActionBar.ActionBar;
+import org.telegram.ui.ActionBar.BaseFragment;
+import org.telegram.ui.ActionBar.Theme;
+import org.telegram.ui.Cells.TextCheckCell;
+
+public class MataFeaturesActivity extends BaseFragment {
+    @Override
+    public View createView(Context context) {
+        actionBar.setBackButtonImage(R.drawable.ic_ab_back);
+        actionBar.setTitle("Функции MaterialGram");
+        actionBar.setActionBarMenuOnItemClick(new ActionBar.ActionBarMenuOnItemClick() {
+            @Override
+            public void onItemClick(int id) {
+                if (id == -1) finishFragment();
+            }
+        });
+        ScrollView scroll = new ScrollView(context);
+        scroll.setBackgroundColor(Theme.getColor(Theme.key_windowBackgroundGray));
+        LinearLayout list = new LinearLayout(context);
+        list.setOrientation(LinearLayout.VERTICAL);
+        scroll.addView(list);
+        String[][] features = {{"f_confirm_sticker", "Подтверждать стикеры и GIF"},
                 {"f_confirm_voice", "Прослушать голосовое и кружок перед отправкой"}, {"f_back_camera", "Кружки с задней камеры"},
                 {"f_no_next_channel", "Не переходить к следующему каналу"}};
         for (String[] item : features) {
-            final boolean enabled = MataPlugins.prefs().getBoolean(item[0], false);
             TextCheckCell toggle = new TextCheckCell(context);
             toggle.setBackgroundColor(Theme.getColor(Theme.key_windowBackgroundWhite));
-            toggle.setTextAndCheck(item[1], enabled, true);
+            toggle.setTextAndCheck(item[1], MataFeatures.on(item[0]), true);
             toggle.setOnClickListener(v -> {
-                MataPlugins.prefs().edit().putBoolean(item[0], !enabled).commit();
-                fill();
+                boolean enabled = !MataFeatures.on(item[0]);
+                MataPlugins.prefs().edit().putBoolean(item[0], enabled).apply();
+                toggle.setChecked(enabled);
             });
             list.addView(toggle);
         }
-
+        fragmentView = scroll;
+        return fragmentView;
+    }
+}
 '''
 
 
@@ -52,8 +84,22 @@ def add_features(ui, read_text, write_text, replace_once):
         write_text(path, replace_once(read_text(path), old, new, what))
 
     write_text(ui / "MataFeatures.java", CONFIRM_JAVA)
-    anchor = "        TextCheckCell main = new TextCheckCell(context);\n"
-    change(ui / "MataPluginsActivity.java", anchor, SWITCHES + anchor, "the feature switches")
+    write_text(ui / "MataFeaturesActivity.java", FEATURES_JAVA)
+    hub = ui / "MaterialGramSettingsActivity.java"
+    change(hub, "    private static final int ROW_CAT_PLUGINS = 120;\n",
+           "    private static final int ROW_CAT_PLUGINS = 120;\n    private static final int ROW_CAT_FEATURES = 121;\n",
+           "the features row id")
+    change(hub, "            rows.add(ROW_CAT_PLUGINS);\n",
+           "            rows.add(ROW_CAT_FEATURES);\n            rows.add(ROW_CAT_PLUGINS);\n", "the features row")
+    change(hub, "        } else if (id == ROW_CAT_PLUGINS) {\n",
+           "        } else if (id == ROW_CAT_FEATURES) {\n            presentFragment(new MataFeaturesActivity());\n        } else if (id == ROW_CAT_PLUGINS) {\n",
+           "the features row click")
+    change(hub, "                case ROW_CAT_PLUGINS:\n                    ((",
+           "                case ROW_CAT_FEATURES:\n                    ((MaterialGramCategoryCell) holder.itemView).set(\"Функции\", null, R.drawable.mg_icon_source, MaterialGramShapes.COOKIE, true, false);\n                    break;\n                case ROW_CAT_PLUGINS:\n                    ((",
+           "the features row binding")
+    change(hub, "                case ROW_CAT_PLUGINS:\n                case ",
+           "                case ROW_CAT_PLUGINS:\n                case ROW_CAT_FEATURES:\n                case ",
+           "the features row type")
 
     # ID in the profile menu
     profile = ui / "ProfileActivity.java"

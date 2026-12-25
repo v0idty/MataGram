@@ -341,11 +341,19 @@ def self_test():
 
 
 _settings_without_diag = settings
+_probe_result = []
+
+
+def _self_test_once():
+    # installing a hook is slow, so the phone is checked once per app run
+    if not _probe_result:
+        _probe_result.append(self_test())
+    return _probe_result[0]
 
 
 def settings(path):
     items = _settings_without_diag(path)
-    items.append({"type": "text", "text": "Перехваты работают на этом телефоне", "subtext": self_test()})
+    items.append({"type": "text", "text": "Перехваты работают на этом телефоне", "subtext": _self_test_once()})
     items.append({"type": "text", "text": "Перехваты плагина сработали, раз", "subtext": str(_loaded[path].__dict__.get("fired", 0))})
     return items
 '''
@@ -566,7 +574,7 @@ def add_compat(library, python, read_text, write_text, replace_once):
            "        for (java.util.Map.Entry<String, ?> entry : prefs().getAll().entrySet()) {\n"
            "            if (entry.getKey().startsWith(\"on_\") && Boolean.TRUE.equals(entry.getValue())) any = true;\n"
            "        }\n"
-           "        if (any) new org.telegram.messenger.DispatchQueue(\"mataPlugins\").postRunnable(MataPlugins::loadAll, 2000);\n",
+           "        if (any) queue().postRunnable(MataPlugins::loadAll, 500);\n",
            "the delayed plugin start")
     (plugins / "ui").mkdir(parents=True, exist_ok=True)
     write_text(plugins / "Plugin.java", PLUGIN_JAVA)
