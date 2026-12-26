@@ -40,18 +40,40 @@ def patch(upstream, read_text, write_text, replace_once, fail):
          "        return org.telegram.messenger." + pref + "(key, fallback);\n"
          "    }\n"
          "\n"
-         "    private void mataChoose(String key, String[] names) {\n"
-         "        new android.app.AlertDialog.Builder(getParentActivity()).setItems(names, (dialog, which) -> {\n"
-         '            org.telegram.messenger.ApplicationLoader.applicationContext.getSharedPreferences("mata_nav", 0).edit().putInt(key, which).apply();\n'
-         "            adapter.notifyDataSetChanged();\n"
-         '            if (key.equals("tablet")) android.widget.Toast.makeText(getParentActivity(), "Перезапусти приложение", android.widget.Toast.LENGTH_LONG).show();\n'
-         "        }).show();\n"
+         "    private void mataChoose(String title, String key, int fallback, String[] names) {\n"
+         "        final android.content.Context context = getParentActivity();\n"
+         "        if (context == null) return;\n"
+         "        final org.telegram.ui.ActionBar.AlertDialog.Builder builder = new org.telegram.ui.ActionBar.AlertDialog.Builder(context);\n"
+         "        builder.setTitle(title);\n"
+         "        final android.widget.LinearLayout box = new android.widget.LinearLayout(context);\n"
+         "        box.setOrientation(android.widget.LinearLayout.VERTICAL);\n"
+         "        final int current = mataNav(key, fallback);\n"
+         "        for (int i = 0; i < names.length; i++) {\n"
+         "            final int which = i;\n"
+         "            final org.telegram.ui.Cells.RadioColorCell cell = new org.telegram.ui.Cells.RadioColorCell(context);\n"
+         "            cell.setPadding(org.telegram.messenger.AndroidUtilities.dp(4), 0, org.telegram.messenger.AndroidUtilities.dp(4), 0);\n"
+         "            cell.setCheckColor(org.telegram.ui.ActionBar.Theme.getColor(org.telegram.ui.ActionBar.Theme.key_radioBackground),\n"
+         "                    org.telegram.ui.ActionBar.Theme.getColor(org.telegram.ui.ActionBar.Theme.key_dialogRadioBackgroundChecked));\n"
+         "            cell.setTextAndValue(names[i], i == current);\n"
+         "            cell.setBackground(org.telegram.ui.ActionBar.Theme.createSelectorDrawable(\n"
+         "                    org.telegram.ui.ActionBar.Theme.getColor(org.telegram.ui.ActionBar.Theme.key_listSelector), 2));\n"
+         "            cell.setOnClickListener(v -> {\n"
+         '                org.telegram.messenger.ApplicationLoader.applicationContext.getSharedPreferences("mata_nav", 0).edit().putInt(key, which).apply();\n'
+         "                adapter.notifyDataSetChanged();\n"
+         "                builder.getDismissRunnable().run();\n"
+         '                if (which != current && key.equals("tablet")) android.widget.Toast.makeText(context, "Перезапусти приложение", android.widget.Toast.LENGTH_LONG).show();\n'
+         "            });\n"
+         "            box.addView(cell);\n"
+         "        }\n"
+         "        builder.setView(box);\n"
+         '        builder.setNegativeButton("Отмена", null);\n'
+         "        showDialog(builder.create());\n"
          "    }\n")
     once("            rows.add(ROW_NAV_INFO);\n",
          "            rows.add(ROW_TABLET);\n            rows.add(ROW_BACK);\n            rows.add(ROW_NAV_INFO);\n")
     once("        } else if (id == ROW_CAT_APPEARANCE) {\n",
-         '        } else if (id == ROW_TABLET) {\n            mataChoose("tablet", MATA_TABLET);\n'
-         '        } else if (id == ROW_BACK) {\n            mataChoose("back", MATA_BACK);\n'
+         '        } else if (id == ROW_TABLET) {\n            mataChoose("Планшетный режим", "tablet", 0, MATA_TABLET);\n'
+         '        } else if (id == ROW_BACK) {\n            mataChoose("Жест «назад»", "back", 2, MATA_BACK);\n'
          "        } else if (id == ROW_CAT_APPEARANCE) {\n")
     once("                case ROW_CATEGORIES_HEADER: header(",
          '                case ROW_TABLET: ((org.telegram.ui.Cells.TextSettingsCell) holder.itemView).setTextAndValue("Планшетный режим", MATA_TABLET[mataNav("tablet", 0)], true); break;\n'
