@@ -5362,6 +5362,18 @@ def main() -> None:
     mata_monet.patch(UPSTREAM, read_text, write_text, replace_once, fail)
     import mata_sliders
     mata_sliders.patch(UPSTREAM, read_text, write_text, replace_once, fail)
+    import mata_group
+    mata_group.patch(UPSTREAM, read_text, write_text, replace_once, fail)
+    import mata_splash
+    mata_splash.patch(UPSTREAM, read_text, write_text, replace_once, fail)
+    import mata_chats
+    mata_chats.patch(UPSTREAM, read_text, write_text, replace_once, fail)
+    import mata_preview
+    mata_preview.patch(UPSTREAM, read_text, write_text, replace_once, fail)
+    import mata_media
+    mata_media.patch(UPSTREAM, read_text, write_text, replace_once, fail)
+    import mata_nav
+    mata_nav.patch(UPSTREAM, read_text, write_text, replace_once, fail)
 
     print("MaterialGram branding and package ID applied.")
     print("Telegram API credentials injected into the temporary build checkout (values hidden).")
