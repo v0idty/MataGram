@@ -102,10 +102,10 @@ public final class MataIcons {
 MESSAGE = """        if (type == TYPE_MATA) {
             final TLRPC.User me = UserConfig.getInstance(currentAccount).getCurrentUser();
             final TLRPC.Message message = new TLRPC.TL_message();
-            message.message = "Я могу есть стекло, оно мне не вредит.";
+            message.message = "Я могу смотреть сквозь стекло, оно мне не мешает.";
             message.date = date;
             message.edit_date = date + 60;
-            message.forwards = 67;
+            message.forwards = 42;
             message.dialog_id = 1;
             message.flags = 257 | TLRPC.MESSAGE_FLAG_EDITED;
             message.from_id = new TLRPC.TL_peerUser();
