@@ -112,7 +112,6 @@ def add_features(ui, read_text, write_text, replace_once):
               "                                if (AlertsCreator.needsPaidMessageAlert(")
     preview = ('if (recordingAudioVideo && !isInScheduleMode() && org.telegram.ui.MataFeatures.on("f_confirm_voice")) {\n'
                '                                if (hasRecordVideo && isInVideoMode()) {\n'
-               '                                    CameraController.getInstance().cancelOnInitRunnable(onFinishInitCameraRunnable);\n'
                '                                    delegate.needStartRecordVideo(3, true, 0, 0, voiceOnce ? 0x7FFFFFFF : 0, effectId, 0);\n'
                '                                } else {\n'
                '                                    delegate.needStartRecordAudio(0);\n'
