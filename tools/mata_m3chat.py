@@ -130,7 +130,9 @@ def patch(upstream, read_text, write_text, replace_once, fail):
          '                case ROW_M3_CHAT: toggle(holder, position, R.string.MataM3Chat, R.string.MataM3ChatSub, R.drawable.mg_icon_chats, MaterialGramShapes.CLOVER, MaterialGramSettings.flag("m3_chat")); break;\n'
          "                case ROW_HIDE_STORIES: toggle(")
     start = "return (id >= ROW_M3_GROUP && id <= ROW_M3_LAST)"
-    once(start, start + " || id == ROW_M3_CHAT")
+    if start not in text:
+        fail("Settings screen anchor not found: " + start)
+    text = text.replace(start, start + " || id == ROW_M3_CHAT")
     write_text(screen, text)
 
     edit(upstream / "TMessagesProj" / "src" / "main" / "res" / "values" / "strings.xml", "</resources>",

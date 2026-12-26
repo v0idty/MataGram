@@ -106,7 +106,9 @@ def patch(upstream, read_text, write_text, replace_once, fail):
          + "                case ROW_HIDE_HEADER: header(holder, R.string.Mata_hide_header); break;\n"
          "                case ROW_HIDE_STORIES: toggle(")
     start = "return (id >= ROW_M3_GROUP && id <= ROW_M3_LAST)"
-    once(start, start + " || " + " || ".join("id == ROW_%s" % n for n, *_ in toggles))
+    if start not in text:
+        fail("Settings screen anchor not found: " + start)
+    text = text.replace(start, start + " || " + " || ".join("id == ROW_%s" % n for n, *_ in toggles))
     write_text(screen, text)
 
     strings = upstream / "TMessagesProj" / "src" / "main" / "res" / "values" / "strings.xml"
