@@ -4,7 +4,7 @@ MaterialGram is an unofficial Android client based on Telegram Android upstream.
 
 ## Pinned source
 - Repository: https://github.com/TelegramOrg/Telegram-Android
-- Pinned revision: `21f7d109da6ab3506c9e9577f98c6a38771ab335`
+- Build revision: `4a0740dc2a41e53bbb563eee9dafdcf3999bb8d7` (Telegram 13.4.6), checked out by the APK workflow. The submodule pointer is still 13.2.2; the patch scripts no longer apply to it.
 - License: GPL-2.0
 - Submodule: `upstream/Telegram-Android`
 

@@ -2400,8 +2400,8 @@ public interface MainTabsActivityController {
     )
     settings = replace_once(
         settings,
-        "            case 27: {\n                presentFragment(new HeaderSettingsActivity());\n                break;\n            }\n",
-        "            case 27: {\n                presentFragment(new HeaderSettingsActivity());\n                break;\n            }\n            case 28: {\n                presentSettingFragment(new MaterialGramSettingsActivity());\n                break;\n            }\n",
+        "            case 23: {\n",
+        "            case 28: {\n                presentSettingFragment(new MaterialGramSettingsActivity());\n                break;\n            }\n            case 23: {\n",
         "the MaterialGram settings navigation action"
     )
     write_text(settings_path, settings)
@@ -3169,13 +3169,9 @@ def patch_materialgram_split_input() -> None:
     )
     container = replace_once(
         container,
-        "        if (blurredBackgroundDrawable != null) {\n"
-        "            blurredBackgroundDrawable.setAlpha(alpha);\n"
-        "        }\n",
+        "        inputBubbleBaseAlpha = alpha;\n",
         "        inputBubbleAlpha = alpha;\n"
-        "        if (blurredBackgroundDrawable != null) {\n"
-        "            blurredBackgroundDrawable.setAlpha(alpha);\n"
-        "        }\n",
+        "        inputBubbleBaseAlpha = alpha;\n",
         "the container bubble alpha"
     )
     container = replace_once(
@@ -3247,12 +3243,12 @@ def patch_materialgram_voice() -> None:
     # 1) A morphing blob instead of the blinking red dot.
     enter = replace_once(
         enter,
-        "        protected void onDraw(Canvas canvas) {\n"
-        "            if (playing) {\n"
-        "                drawable.setAlpha((int) (255 * alpha));\n"
+        "                b.draw(canvas);\n"
+        "                return;\n"
+        "            }\n",
+        "                b.draw(canvas);\n"
+        "                return;\n"
         "            }\n"
-        "            redDotPaint.setAlpha((int) (255 * alpha));\n",
-        "        protected void onDraw(Canvas canvas) {\n"
         "            if (!playing && org.telegram.ui.MaterialGramSettings.isMaterialVoiceEnabled()) {\n"
         "                redDotPaint.setColor(getThemedColor(Theme.key_featuredStickers_addButton));\n"
         "                redDotPaint.setAlpha(255);\n"
@@ -3261,11 +3257,7 @@ def patch_materialgram_voice() -> None:
         "                    invalidate();\n"
         "                }\n"
         "                return;\n"
-        "            }\n"
-        "            if (playing) {\n"
-        "                drawable.setAlpha((int) (255 * alpha));\n"
-        "            }\n"
-        "            redDotPaint.setAlpha((int) (255 * alpha));\n",
+        "            }\n",
         "the record dot blob"
     )
 
@@ -5083,10 +5075,8 @@ public final class MaterialGramPerformance {
     )
     loader = replace_once(
         loader,
-        """        AndroidUtilities.runOnUIThread(() -> Utilities.globalQueue.postRunnable(
-                () -> org.telegram.utils.twidget.WidgetSandboxSession.prewarmEngine(applicationContext)), 3000);
-""",
-        "        // MaterialGram: the widget engine process starts when a widget needs it, not at every launch.\n",
+        "            org.telegram.utils.twidget.WidgetSandboxSession.prewarmEngine(applicationContext);\n",
+        "            // MaterialGram: the widget engine process starts when a widget needs it, not at every launch.\n",
         "the widget engine pre-start"
     )
     write_text(loader_path, loader)

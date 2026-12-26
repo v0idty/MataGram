@@ -1667,20 +1667,20 @@ def patch(upstream, read_text, write_text, replace_once, fail):
     library = upstream / "TMessagesProj"
     edit(upstream / "build.gradle",
          "        classpath 'com.google.gms:google-services:4.5.0'\n",
-         "        classpath 'com.google.gms:google-services:4.5.0'\n        classpath 'com.chaquo.python:gradle:17.0.0'\n",
+         "        classpath 'com.google.gms:google-services:4.5.0'\n        classpath 'com.chaquo.python:gradle:17.2.0'\n",
          "the Chaquopy classpath")
     edit(library / "build.gradle",
          "apply plugin: 'com.android.library'\n",
          "apply plugin: 'com.android.library'\napply plugin: 'com.chaquo.python'\n",
          "the Chaquopy plugin")
     edit(library / "build.gradle",
-         "    defaultConfig {\n        minSdkVersion 23\n",
-         "    defaultConfig {\n        minSdkVersion 24\n        ndk { abiFilters 'armeabi-v7a', 'arm64-v8a', 'x86', 'x86_64' }\n",
+         "    defaultConfig {\n        minSdk 23\n",
+         "    defaultConfig {\n        minSdk 24\n        ndk { abiFilters 'armeabi-v7a', 'arm64-v8a', 'x86', 'x86_64' }\n",
          "the library minSdk")
     write_text(library / "build.gradle",
                read_text(library / "build.gradle") + "\nchaquopy {\n    defaultConfig {\n        version '3.11'\n    }\n}\n")
     app_gradle = upstream / "TMessagesProj_App" / "build.gradle"
-    app, count = re.subn(r"minSdkVersion 23\b", "minSdkVersion 24", read_text(app_gradle))
+    app, count = re.subn(r"minSdk 23\b", "minSdk 24", read_text(app_gradle))
     if not count:
         fail("Could not raise the app minSdk for plugins.")
     write_text(app_gradle, app)
@@ -1749,12 +1749,14 @@ def patch(upstream, read_text, write_text, replace_once, fail):
                + "}\n")
     write_text(app_gradle,
                read_text(app_gradle)
-               + "\nandroid {\n    packagingOptions {\n        resources {\n"
+               + "\nandroid {\n    packaging {\n        resources {\n"
                + "            excludes += ['META-INF/DEPENDENCIES', 'META-INF/versions/9/OSGI-INF/MANIFEST.MF']\n"
                + "        }\n    }\n}\n")
     add_extera_sdk(python)
     import mata_compat
     mata_compat.add_compat(library, python, read_text, write_text, replace_once)
+    import mata_compat_extra
+    mata_compat_extra.add_extra(library, python, read_text, write_text)
     write_text(library / "build.gradle",
                read_text(library / "build.gradle")
                + "\nchaquopy {\n    defaultConfig {\n        pip {\n            install 'mutagen'\n            install 'typing_extensions'\n            install 'qrcode'\n            install 'pytz'\n            install 'markdown'\n            install 'emoji'\n            install 'xmltodict'\n            install 'humanize'\n            install 'pycryptodome'\n            install 'httpx'\n            install 'jinja2'\n            install 'attrs'\n            install 'tabulate'\n            install 'colorama'\n            install 'websocket-client'\n        }\n    }\n}\n")

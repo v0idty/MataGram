@@ -87,3 +87,5 @@ def patch(upstream, read_text, write_text, replace_once, fail):
         fail("Settings screen anchor not found: " + start)
     write_text(screen, text.replace(start, start + " || id == ROW_TABLET || id == ROW_BACK"))
     print("MataGram navigation options were applied.")
+    import mata_expressive
+    mata_expressive.patch(upstream, read_text, write_text, replace_once, fail)

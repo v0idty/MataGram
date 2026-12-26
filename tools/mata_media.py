@@ -68,10 +68,17 @@ def patch(upstream, read_text, write_text, replace_once, fail):
     edit(viewer, "VideoPlayer.getSavedQuality(videoUrises, currentMessageObject));",
          "MataMedia.quality(videoUrises, VideoPlayer.getSavedQuality(videoUrises, currentMessageObject)));",
          "original quality")
+    # Telegram 13.4 dropped its own (disabled) swipe to PiP, so the upward swipe is handled here
     edit(viewer,
-         "    private boolean enableSwipeToPiP() {\n        return false;\n",
-         "    private boolean enableSwipeToPiP() {\n"
-         "        return isCurrentVideo && videoPlayer != null && MaterialGramSettings.flag(\"video_swipe_pip\");\n",
+         "                if (Math.abs(dragY - ev.getY()) > getContainerViewHeight() / 6.0f) {\n"
+         "                    closePhoto(true, false);\n",
+         "                if (Math.abs(dragY - ev.getY()) > getContainerViewHeight() / 6.0f) {\n"
+         "                    if (dragY > ev.getY() && isCurrentVideo && videoPlayer != null && textureUploaded\n"
+         "                            && MaterialGramSettings.flag(\"video_swipe_pip\")) {\n"
+         "                        switchToPip();\n"
+         "                    } else {\n"
+         "                        closePhoto(true, false);\n"
+         "                    }\n",
          "swipe to picture in picture")
 
     launch = ui / "LaunchActivity.java"

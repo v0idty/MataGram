@@ -26,6 +26,13 @@ jobs:
         with:
           submodules: recursive
 
+      - name: Switch Telegram source to 13.4.6
+        run: |
+          cd upstream/Telegram-Android
+          git fetch --depth 1 origin 4a0740dc2a41e53bbb563eee9dafdcf3999bb8d7
+          git checkout FETCH_HEAD
+          git submodule update --init --recursive
+
       - name: Validate MaterialGram preparation script syntax
         run: python3 -m py_compile tools/prepare_materialgram_upstream.py
 

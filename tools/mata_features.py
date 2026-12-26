@@ -126,10 +126,10 @@ def add_features(ui, read_text, write_text, replace_once):
         raise SystemExit("MataGram: expected two voice send places, found %d" % code.count(anchor))
     write_text(enter, code.replace(anchor, preview + anchor))
 
-    camera = ui / "Components" / "InstantCameraView.java"
-    change(camera, "            if (!useCamera2) {\n                isFrontface = true;\n            }\n",
-           '            if (!useCamera2 || org.telegram.ui.MataFeatures.on("f_back_camera")) {\n'
-           '                isFrontface = !org.telegram.ui.MataFeatures.on("f_back_camera");\n            }\n',
+    camera = ui / "Components" / "InstantCameraView2.java"
+    change(camera, ".setInitialFacing(SharedSettings.roundVideoLastCamera.get())",
+           '.setInitialFacing(org.telegram.ui.MataFeatures.on("f_back_camera")\n'
+           '                        ? RoundVideoSession.CameraFacing.BACK : SharedSettings.roundVideoLastCamera.get())',
            "the round video camera")
 
     change(ui / "ChatActivity.java", "final boolean allowPullingDownScroll = !isInPollAddOptionMode() && !hasSelectedMessages();",
