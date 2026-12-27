@@ -5364,6 +5364,8 @@ def main() -> None:
     mata_media.patch(UPSTREAM, read_text, write_text, replace_once, fail)
     import mata_nav
     mata_nav.patch(UPSTREAM, read_text, write_text, replace_once, fail)
+    import mata_tabs
+    mata_tabs.patch(UPSTREAM, read_text, write_text, replace_once, fail)
     import mata_update
     mata_update.patch(UPSTREAM, read_text, write_text, replace_once, fail)
 
