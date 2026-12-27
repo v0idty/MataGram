@@ -165,7 +165,7 @@ def add_translate(ui, read_text, write_text, replace_once):
 
     write_text(ui / "MataTranslate.java", TRANSLATE_JAVA)
     controller = ui.parent / "messenger" / "TranslateController.java"
-    method = "                final String method = getMessagesController().translationsAutoEnabled;\n"
+    method = "                final String method = getMessagesController().config.translationsAutoEnabled.get();\n"
     change(controller, method, BATCH_JAVA + method, "the chat translation request")
 
     # with another service the chat translation does not need Premium
