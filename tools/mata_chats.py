@@ -302,6 +302,7 @@ TOGGLES = (  # row, key, title, subtitle
     ("EDIT_ICON", "edit_icon", "Значок вместо «изменено»", "Карандаш рядом со временем"),
     ("ONLINE_DOT", "chat_online", "Онлайн в группах", "Зелёная точка на аватарке в чате"),
     ("FORWARD_COUNT", "forward_count", "Число пересылок", "Рядом с просмотрами в каналах"),
+    ("NIGHT_AUTO", "night_auto", "Тёмная тема ночью", "Днём светлая, ночью тёмная"),
 )
 ITEMS = ("Копировать фото", "Сохранить", "Повторить", "Очистить", "История сообщения", "Пожаловаться", "Детали")
 KEYS = ("menu_copy_photo", "menu_save", "menu_repeat", "menu_clear", "menu_history", "menu_no_report", "menu_details")
@@ -356,11 +357,97 @@ METHODS = """
 """ % (", ".join('"%s"' % n for n in ITEMS), ", ".join('"%s"' % k for k in KEYS))
 
 
+# Telegram's own scheduled night mode, behind one switch
+NIGHT = r'''package org.telegram.ui;
+
+import org.telegram.ui.ActionBar.Theme;
+
+public final class MataNightTheme {
+    private MataNightTheme() {
+    }
+
+    public static boolean on() {
+        return Theme.selectedAutoNightType == Theme.AUTO_NIGHT_TYPE_SCHEDULED;
+    }
+
+    public static void toggle() {
+        Theme.selectedAutoNightType = on() ? Theme.AUTO_NIGHT_TYPE_NONE : Theme.AUTO_NIGHT_TYPE_SCHEDULED;
+        Theme.saveAutoNightThemeConfig();
+        Theme.checkAutoNightThemeConditions();
+    }
+}
+'''
+
+
+# 18+ material stays closed unless the switch is on; it only ever restricts what Telegram allows
+ADULT = r'''package org.telegram.ui;
+
+import android.widget.Toast;
+
+import org.telegram.messenger.ApplicationLoader;
+import org.telegram.messenger.MessagesController;
+import org.telegram.tgnet.TLRPC;
+
+public final class MataAdult {
+    private MataAdult() {
+    }
+
+    public static boolean allowed() {
+        return MaterialGramSettings.flag("show_adult");
+    }
+
+    public static void explain() {
+        Toast.makeText(ApplicationLoader.applicationContext, "Материалы 18+ скрыты", Toast.LENGTH_SHORT).show();
+    }
+
+    public static boolean chatBlocked(int account, long dialogId) {
+        if (allowed() || dialogId >= 0) return false;
+        final TLRPC.Chat chat = MessagesController.getInstance(account).getChat(-dialogId);
+        if (chat == null || chat.restriction_reason == null) return false;
+        for (TLRPC.RestrictionReason reason : chat.restriction_reason) {
+            if ("sensitive".equals(reason.reason)) return true;
+        }
+        return false;
+    }
+}
+'''
+
+
 def patch(upstream, read_text, write_text, replace_once, fail):
     java = upstream / "TMessagesProj" / "src" / "main" / "java" / "org" / "telegram"
     ui = java / "ui"
     write_text(ui / "MataMessageMenu.java", MENU)
     write_text(ui / "MataHistory.java", HISTORY)
+    write_text(ui / "MataNightTheme.java", NIGHT)
+    write_text(ui / "MataAdult.java", ADULT)
+
+    message_path = java / "messenger" / "MessageObject.java"
+    write_text(message_path, replace_once(
+        read_text(message_path),
+        "return isSensitive() && !MessagesController.getInstance(currentAccount).showSensitiveContent();",
+        "return isSensitive() && (!org.telegram.ui.MataAdult.allowed()\n"
+        "                || !MessagesController.getInstance(currentAccount).showSensitiveContent());",
+        "the hidden 18+ check"))
+
+    cell = ui / "Cells" / "ChatMessageCell.java"
+    reveal = "delegate.didPressRevealSensitiveContent(this);"
+    code = read_text(cell)
+    if code.count(reveal) != 2:
+        fail("Expected two 18+ reveal places, found %d" % code.count(reveal))
+    write_text(cell, code.replace(
+        reveal, "if (org.telegram.ui.MataAdult.allowed()) " + reveal
+        + " else org.telegram.ui.MataAdult.explain();"))
+
+    chat_path = ui / "ChatActivity.java"
+    check = "getMessagesController().checkSensitive(this, dialog_id, load, this::finishFragment);"
+    write_text(chat_path, replace_once(
+        read_text(chat_path), check,
+        "if (org.telegram.ui.MataAdult.chatBlocked(currentAccount, dialog_id)) {\n"
+        "            org.telegram.ui.MataAdult.explain();\n"
+        "            AndroidUtilities.runOnUIThread(this::finishFragment);\n"
+        "        } else {\n"
+        "            " + check + "\n"
+        "        }", "the 18+ channel check"))
 
     def edit(path, old, new, what):
         write_text(path, replace_once(read_text(path), old, new, what))
@@ -416,7 +503,7 @@ def patch(upstream, read_text, write_text, replace_once, fail):
         nonlocal text
         text = replace_once(text, old, new, "the chat options: " + old.strip())
 
-    rows = [name for name, *_ in TOGGLES] + ["MENU_GROUP"]
+    rows = [name for name, *_ in TOGGLES] + ["MENU_GROUP", "ADULT"]
     once("    private static final int ROW_NAV_HEADER = 10;\n",
          "    private static final int ROW_NAV_HEADER = 10;\n"
          + "".join("    private static final int ROW_%s = %d;\n" % (name, 170 + i) for i, name in enumerate(rows))
@@ -429,13 +516,15 @@ def patch(upstream, read_text, write_text, replace_once, fail):
          "                for (int i = 0; i < MM_KEYS.length; i++) rows.add(ROW_MM_GROUP + 1 + i);\n"
          "            }\n"
          "            rows.add(ROW_MENU_GROUP);\n"
+         "            rows.add(ROW_ADULT);\n"
          "            rows.add(ROW_INPUT_INFO);\n")
     once("    private void updateRows() {\n", METHODS.lstrip("\n") + "\n    private void updateRows() {\n")
     once("                m3Click(position, true);\n",
          "                m3Click(position, true);\n"
          "            } else if (rows.get(position) == ROW_MM_GROUP && x > view.getWidth() - org.telegram.messenger.AndroidUtilities.dp(80)) {\n"
          "                mmClick(position, true);\n")
-    every = TOGGLES + (("MENU_GROUP", "menu_group", "Группировать меню", "Доп. действия под пунктом «Ещё»"),)
+    every = TOGGLES + (("MENU_GROUP", "menu_group", "Группировать меню", "Доп. действия под пунктом «Ещё»"),
+                       ("ADULT", "show_adult", "Показывать материалы 18+", "Фото, видео и каналы с пометкой 18+"))
     once("        } else if (id == ROW_CAT_APPEARANCE) {\n",
          "        } else if (id >= ROW_MM_GROUP && id <= ROW_MM_LAST) {\n"
          "            mmClick(position, false);\n"
@@ -464,6 +553,9 @@ def patch(upstream, read_text, write_text, replace_once, fail):
         fail("Settings screen anchor not found: " + start)
     text = text.replace(start, start + " || (id >= ROW_MM_GROUP && id <= ROW_MM_LAST) || "
                         + " || ".join("id == ROW_%s" % name for name, *_ in every))
+    for old, new in (('MaterialGramSettings.toggleFlag("night_auto");', "MataNightTheme.toggle();"),
+                     ('MaterialGramSettings.flag("night_auto")', "MataNightTheme.on()")):
+        text = replace_once(text, old, new, "the night theme switch")
     write_text(screen, text)
 
     strings = upstream / "TMessagesProj" / "src" / "main" / "res" / "values" / "strings.xml"

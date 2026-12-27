@@ -687,6 +687,15 @@ public final class MaterialGramPrivacy {
         return out.toString();
     }
 
+    /** For profile pages: only your own data is masked. */
+    public static String phone(boolean own, String formatted) {
+        return own ? phone(formatted) : formatted;
+    }
+
+    public static String username(boolean own, String username) {
+        return own ? username(username) : username;
+    }
+
     public static String username(String username) {
         if (username == null || !MaterialGramSettings.isScreenshotModeEnabled()) {
             return username;
@@ -3357,6 +3366,10 @@ def patch_materialgram_privacy() -> None:
     )
     if count < 2:
         fail(f"Could not safely patch the ProfileActivity username rows: found {count}.")
+    own = "userId == org.telegram.messenger.UserConfig.getInstance(currentAccount).getClientUserId()"
+    for method in ("phone", "username"):
+        call = f"org.telegram.ui.MaterialGramPrivacy.{method}("
+        profile = profile.replace(call, f"{call}{own}, ")
     write_text(profile_path, profile)
     print(f"MaterialGram screenshot mode was applied ({count} username rows).")
 
