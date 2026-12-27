@@ -1,6 +1,6 @@
 """Проверка обновлений по релизам GitHub."""
 
-VERSION = "0.5.2"
+VERSION = "0.5.3"
 
 JAVA = r'''package org.telegram.ui;
 
