@@ -1780,6 +1780,8 @@ def patch(upstream, read_text, write_text, replace_once, fail):
          "public static boolean openForView(File f, String fileName, String mimeType, final Activity activity, Theme.ResourcesProvider resourcesProvider, boolean restrict) {\n        if (f != null && f.exists()) {\n"
          "            if (org.telegram.ui.MataPluginInstall.show(activity, f, fileName)) return true;\n",
          "the .plugin file opener")
+    import mata_filesheet
+    mata_filesheet.add_file_sheet(library, read_text, write_text, replace_once)
 
     # "Plugins" row in the settings hub
     screen = ui / "MaterialGramSettingsActivity.java"
