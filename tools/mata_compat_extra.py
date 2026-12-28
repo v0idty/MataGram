@@ -247,7 +247,62 @@ PIP = ["six", "cachetools", "tenacity", "pyparsing", "toml", "python-slugify",
 
 # helpers exteraGram plugins import that were missing here
 HELPERS = {
+    "mata_loader.py": r'''
+
+def custom_view(path, index, context):
+    item = _shown[path][index]
+    if item.get("view") is not None:
+        return item["view"]
+    factory = item.get("factory")
+    if factory is None:
+        return None
+    try:
+        return factory.build_view(context, item.get("factory_args"))
+    except Exception as error:
+        _loaded[path].report(error)
+        return None
+''',
     "ui/settings.py": r'''
+
+class SimpleSettingFactory:
+    """A settings row drawn by the plugin itself."""
+
+    def __init__(self, create_view=None, bind_view=None, is_clickable=False, create_item=None,
+                 on_click=None, **extra):
+        self.create_view, self.bind_view = create_view, bind_view
+        self.is_clickable, self.create_item, self.on_click = is_clickable, create_item, on_click
+
+    def build_view(self, context, args=None):
+        if self.create_view is None:
+            return None
+        view = _call_prefix(self.create_view, (context, None, 0, 0, None))
+        if view is not None and self.bind_view is not None:
+            item = _call_prefix(self.create_item, (None, None, args)) if self.create_item else args
+            _call_prefix(self.bind_view, (view, item, False, None, None))
+        return view
+
+    def __call__(self, *args, **extra):
+        return Custom(factory=self, factory_args=args or None)
+
+
+PluginItemFactory = SimpleSettingFactory
+
+
+def _call_prefix(function, values):
+    # plugins declare only as many leading parameters as they need
+    import inspect
+    parameters = inspect.signature(function).parameters.values()
+    if any(p.kind == p.VAR_POSITIONAL for p in parameters):
+        return function(*values)
+    return function(*values[:sum(p.kind in (p.POSITIONAL_ONLY, p.POSITIONAL_OR_KEYWORD) for p in parameters)])
+
+
+def Custom(item=None, view=None, factory=None, on_click=None, factory_args=None, **extra):
+    if on_click is None and factory is not None:
+        on_click = factory.on_click
+    return _item("custom", {"view": view, "factory": factory, "factory_args": factory_args,
+                            "on_click": on_click})
+
 
 def Slider(key, text, default=0, min=0, max=100, step=1, on_change=None, **extra):
     return _item("slider", dict(extra, key=key, text=text, default=default, min=min, max=max,

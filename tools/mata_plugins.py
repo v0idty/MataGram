@@ -710,6 +710,28 @@ public class MataPluginSettingsActivity extends BaseFragment {
             }
             cell.setOnClickListener(v -> set(index, !on));
             view = cell;
+        } else if (type.equals("custom")) {
+            try {
+                PyObject made = MataPlugins.loader().callAttr("custom_view", file.getAbsolutePath(), index, context);
+                View custom = made == null ? null : made.toJava(View.class);
+                if (custom == null) return;
+                if (custom.getParent() instanceof android.view.ViewGroup) {
+                    ((android.view.ViewGroup) custom.getParent()).removeView(custom);
+                }
+                if (item.callAttr("get", "on_click") != null) {
+                    custom.setOnClickListener(v -> {
+                        try {
+                            MataPlugins.loader().callAttr("click", file.getAbsolutePath(), index, v);
+                        } catch (Throwable e) {
+                            FileLog.e(e);
+                        }
+                    });
+                }
+                list.addView(custom);
+            } catch (Throwable e) {
+                FileLog.e(e);
+            }
+            return;
         } else if (type.equals("slider")) {
             android.widget.LinearLayout box = new android.widget.LinearLayout(context);
             box.setOrientation(android.widget.LinearLayout.VERTICAL);
