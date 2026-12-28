@@ -396,6 +396,310 @@ def get_plugin_cache_dir(plugin_id):
 }
 
 
+# intent and file hooks on top of the method hooking the engine already has
+INTENTS = r'''import inspect
+from urllib.parse import parse_qsl
+
+from android_utils import log
+from base_plugin import BasePlugin, MethodHook
+from java import jclass
+
+_handlers = []
+_engine = None
+
+
+class _Handle:
+    def __init__(self, info, before):
+        self.info, self.before = info, before
+        self.handler_id = str(id(self))
+
+    def unhandle(self):
+        if self in _handlers:
+            _handlers.remove(self)
+
+
+def _path_args(template, path):
+    if template is None:
+        return {}
+    wanted = [p for p in str(template).split("/") if p]
+    actual = [p for p in (path or "").split("/") if p]
+    if len(wanted) != len(actual):
+        return None
+    found = {}
+    for want, got in zip(wanted, actual):
+        if want.startswith("{") and want.endswith("}"):
+            found[want[1:-1]] = got
+        elif want != got:
+            return None
+    return found
+
+
+def _match(info, context):
+    for key in ("scheme", "host"):
+        wanted = getattr(info, key)
+        if wanted and str(wanted).lower() != str(context[key] or "").lower():
+            return None
+    if info.action and info.action != context["action"]:
+        return None
+    found = _path_args(info.path, context["path"])
+    if found is None:
+        return None
+    values = dict(context["query_args"])
+    values.update(found)
+    if any(name not in values for name in info.required_path_args_names or ()):
+        return None
+    return values
+
+
+def _call(callback, values):
+    parameters = inspect.signature(callback).parameters.values()
+    if any(p.kind == p.VAR_KEYWORD for p in parameters):
+        return callback(**values)
+    return callback(**{p.name: values[p.name] for p in parameters if p.name in values})
+
+
+def _dispatch(context, before):
+    ordered = sorted(_handlers, key=lambda h: -(h.info.priority or 0))
+    for handle in ordered:
+        if handle.before != before:
+            continue
+        try:
+            values = _match(handle.info, context)
+            if values is None:
+                continue
+            values.update(context)
+            if _call(handle.info.callback, values) is True and before:
+                return True
+        except Exception as error:
+            log("intent handler: %s" % error)
+    return False
+
+
+def _context(intent):
+    data = intent.getData()
+    if data is None:
+        return None
+    text = str(data.toString())
+    query = text.split("?", 1)[1].split("#", 1)[0] if "?" in text else ""
+
+    def part(value):
+        return None if value is None else str(value)
+
+    return {"intent": intent, "scheme": part(data.getScheme()), "host": part(data.getHost()),
+            "path": part(data.getPath()), "action": part(intent.getAction()),
+            "query_args": dict(parse_qsl(query, keep_blank_values=True))}
+
+
+class _IntentHook(MethodHook):
+    # only the longest overload: the shorter one calls it
+    def before_hooked_method(self, param):
+        if len(param.args) != 7 or param.args[0] is None or not _handlers:
+            return
+        context = _context(param.args[0])
+        if context is not None and _dispatch(context, True):
+            param.setResult(False)
+
+    def after_hooked_method(self, param):
+        if len(param.args) != 7 or param.args[0] is None or not _handlers:
+            return
+        context = _context(param.args[0])
+        if context is not None:
+            _dispatch(context, False)
+
+
+class IntentsManager:
+    class HandlerInfo:
+        def __init__(self, callback, scheme=None, host=None, path=None, required_path_args_names=None,
+                     action=None, priority=0):
+            self.callback, self.scheme, self.host, self.path = callback, scheme, host, path
+            self.required_path_args_names = list(required_path_args_names or ())
+            self.action, self.priority = action, priority
+
+    @staticmethod
+    def _add(info, before):
+        global _engine
+        if _engine is None:
+            engine = BasePlugin()
+            engine.hook_all_methods(jclass("org.telegram.ui.LaunchActivity"), "handleIntent", _IntentHook())
+            _engine = engine
+        handle = _Handle(info, before)
+        _handlers.append(handle)
+        return handle
+
+    @staticmethod
+    def new_global_before_handler(info):
+        return IntentsManager._add(info, True)
+
+    @staticmethod
+    def new_global_after_handler(info):
+        return IntentsManager._add(info, False)
+
+    @staticmethod
+    def unhandle(handler_id):
+        key = str(getattr(handler_id, "handler_id", handler_id))
+        _handlers[:] = [h for h in _handlers if h.handler_id != key]
+'''
+
+FILES = r'''
+
+from enum import Enum
+
+_file_handlers = []
+_file_engine = None
+
+
+class _FileArgs:
+    def __init__(self, **values):
+        self.__dict__.update(values)
+
+    def __getitem__(self, key):
+        return self.__dict__[key]
+
+
+class FilesController:
+    class Place(Enum):
+        UNKNOWN = 1
+        ChatActivity = 2
+        FilteredSearchView = 3
+        SharedMediaLayout = 4
+        SearchDownloadsContainer = 5
+        ChannelAdminLogActivity = 6
+
+    class FileInfo:
+        def __init__(self, ext, on_click, whitelist_places=None, blacklist_places=None, get_icon=None):
+            if whitelist_places and blacklist_places:
+                raise ValueError("Cannot use whitelist_places with blacklist_places together")
+            if get_icon is not None:
+                raise ValueError("Custom file icons are not supported by this app version")
+            self.ext = str(ext).lstrip(".").lower()
+            self.on_click = on_click
+            self.whitelist_places = list(whitelist_places or ())
+            self.blacklist_places = list(blacklist_places or ())
+
+    @staticmethod
+    def icons_supported():
+        return False
+
+    @staticmethod
+    def register(info, **options):
+        global _file_engine
+        if not isinstance(info, FilesController.FileInfo):
+            info = FilesController.FileInfo(info, **options)
+        if _file_engine is None:
+            from base_plugin import BasePlugin
+            engine = BasePlugin()
+            utils = jclass("org.telegram.messenger.AndroidUtilities")
+            for name in ("openDocument", "openForView"):
+                engine.hook_all_methods(utils, name, _open_hook(name))
+            _file_engine = engine
+        secret = str(id(info))
+        _file_handlers.append((secret, info))
+        return secret
+
+    @staticmethod
+    def unregister(ext, secret=None):
+        ext = str(ext).lstrip(".").lower()
+        _file_handlers[:] = [(s, i) for s, i in _file_handlers
+                             if not (i.ext == ext and (secret is None or s == secret))]
+
+
+def _open_hook(method):
+    from base_plugin import MethodHook
+
+    class Open(MethodHook):
+        def before_hooked_method(self, param):
+            if _file_handlers and _dispatch_file(param.args):
+                param.setResult(None if method == "openDocument" else True)
+
+    return Open()
+
+
+def _dispatch_file(args):
+    message = args[0] if len(args) else None
+    if message is None or getattr(message, "messageOwner", None) is None:
+        return False
+    name = str(message.getDocumentName() or message.getFileName() or "")
+    loader = jclass("org.telegram.messenger.FileLoader").getInstance(message.currentAccount)
+    file = loader.getPathToMessage(message.messageOwner)
+    if file is None or not file.exists():
+        return False
+    fragment = jclass("org.telegram.ui.LaunchActivity").getSafeLastFragment()
+    kind = "" if fragment is None else str(fragment.getClass().getSimpleName())
+    place = FilesController.Place.__members__.get(kind, FilesController.Place.UNKNOWN)
+    for _, info in list(_file_handlers):
+        if not name.lower().endswith("." + info.ext):
+            continue
+        if info.whitelist_places and place not in info.whitelist_places:
+            continue
+        if place in info.blacklist_places:
+            continue
+        try:
+            info.on_click(_FileArgs(place=place, file=file, file_name=name, message=message,
+                                    activity=jclass("org.telegram.ui.LaunchActivity").instance,
+                                    parent_fragment=fragment))
+            return True
+        except Exception as error:
+            log_file_error(error)
+    return False
+
+
+def log_file_error(error):
+    from android_utils import log
+    log("file handler: %s" % error)
+'''
+
+PLUGIN_METHODS = r'''
+
+class IntentHookType:
+    BEFORE = "before"
+    AFTER = "after"
+
+
+def _add_intent_hook(self, info, type=IntentHookType.BEFORE):
+    from intents import IntentsManager
+    add = IntentsManager.new_global_after_handler if type == IntentHookType.AFTER \
+        else IntentsManager.new_global_before_handler
+    handle = add(info)
+    self.__dict__.setdefault("_mata_intents", []).append(handle)
+    return handle
+
+
+def _remove_intent_hook(self, handle):
+    from intents import IntentsManager
+    IntentsManager.unhandle(handle)
+
+
+def _add_file_hook(self, info):
+    from file_utils import FilesController
+    secret = FilesController.register(info)
+    self.__dict__.setdefault("_mata_files", []).append((info.ext, secret))
+    return secret
+
+
+def _remove_file_hook(self, ext, secret=None):
+    from file_utils import FilesController
+    FilesController.unregister(ext, secret)
+
+
+_unhook_all_methods_only = BasePlugin.unhook_all
+
+
+def _unhook_everything(self):
+    for handle in self.__dict__.pop("_mata_intents", []):
+        handle.unhandle()
+    for ext, secret in self.__dict__.pop("_mata_files", []):
+        _remove_file_hook(self, ext, secret)
+    _unhook_all_methods_only(self)
+
+
+BasePlugin.add_intent_hook = _add_intent_hook
+BasePlugin.remove_intent_hook = _remove_intent_hook
+BasePlugin.add_file_hook = _add_file_hook
+BasePlugin.remove_file_hook = _remove_file_hook
+BasePlugin.unhook_all = _unhook_everything
+'''
+
+
 def add_extra(library, python, read_text, write_text):
     for name, code in (("base_plugin.py", BASE), ("mata_loader.py", LOADER)):
         target = python / name
@@ -403,6 +707,9 @@ def add_extra(library, python, read_text, write_text):
     for name, code in HELPERS.items():
         target = python / name
         write_text(target, read_text(target) + code)
+    write_text(python / "intents.py", INTENTS)
+    for name, code in (("file_utils.py", FILES), ("base_plugin.py", PLUGIN_METHODS)):
+        write_text(python / name, read_text(python / name) + code)
     gradle = library / "build.gradle"
     write_text(gradle, read_text(gradle)
                + "\nchaquopy {\n    defaultConfig {\n        pip {\n"
