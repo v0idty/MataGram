@@ -1628,6 +1628,7 @@ EXTERA_MODULES = [
     "ui/alert.py", "ui/bulletin.py", "extera_utils/text_formatting.py",
     "extera_utils/lifecycle.py", "extera_utils/get_caller.py",
     "log_utils.py", "extera_utils/metadata_parser.py",
+    "elyxcore/assets.py",
 ]
 
 STUBS = {
@@ -1707,6 +1708,7 @@ def add_extera_sdk(python):
         git("checkout", "-q", "FETCH_HEAD")
         source = Path(temp) / "plugins-pysdk" / "src"
         (python / "extera_utils").mkdir(exist_ok=True)
+        (python / "elyxcore").mkdir(exist_ok=True)
         for name in EXTERA_MODULES:
             code = (source / name).read_text(encoding="utf-8")
             if name == "client_utils.py":
@@ -1818,6 +1820,12 @@ def patch(upstream, read_text, write_text, replace_once, fail):
     mata_compat.add_compat(library, python, read_text, write_text, replace_once)
     import mata_compat_extra
     mata_compat_extra.add_extra(library, python, read_text, write_text)
+    import mata_compat_more
+    mata_compat_more.add_more(python, read_text, write_text)
+    import mata_proxy
+    mata_proxy.add_proxy(library, python, write_text)
+    import mata_elyx
+    mata_elyx.add_elyx(library, python, read_text, write_text, replace_once)
     write_text(library / "build.gradle",
                read_text(library / "build.gradle")
                + "\nchaquopy {\n    defaultConfig {\n        pip {\n            install 'mutagen'\n            install 'typing_extensions'\n            install 'qrcode'\n            install 'pytz'\n            install 'markdown'\n            install 'emoji'\n            install 'xmltodict'\n            install 'humanize'\n            install 'pycryptodome'\n            install 'httpx'\n            install 'jinja2'\n            install 'attrs'\n            install 'tabulate'\n            install 'colorama'\n            install 'websocket-client'\n        }\n    }\n}\n")
