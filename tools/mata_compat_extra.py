@@ -245,8 +245,162 @@ PIP = ["six", "cachetools", "tenacity", "pyparsing", "toml", "python-slugify",
        "pyotp", "tinydb", "rich", "chardet", "pydantic<2"]
 
 
+# helpers exteraGram plugins import that were missing here
+HELPERS = {
+    "ui/settings.py": r'''
+
+def Slider(key, text, default=0, min=0, max=100, step=1, on_change=None, **extra):
+    return _item("slider", dict(extra, key=key, text=text, default=default, min=min, max=max,
+                                step=step, on_change=on_change))
+''',
+    "markdown_utils.py": r'''
+
+from html.parser import HTMLParser
+
+_HTML_TAGS = {
+    "b": "BOLD", "strong": "BOLD", "i": "ITALIC", "em": "ITALIC", "u": "UNDERLINE", "ins": "UNDERLINE",
+    "s": "STRIKETHROUGH", "strike": "STRIKETHROUGH", "del": "STRIKETHROUGH", "code": "CODE", "pre": "PRE",
+    "a": "TEXT_LINK", "tg-spoiler": "SPOILER", "spoiler": "SPOILER", "tg-emoji": "CUSTOM_EMOJI",
+}
+
+
+class _Html(HTMLParser):
+    def __init__(self):
+        super().__init__(convert_charrefs=True)
+        self.parts, self.length, self.open, self.entities = [], 0, [], []
+
+    def handle_starttag(self, tag, attrs):
+        if tag == "br":
+            self.handle_data("\n")
+        elif tag in _HTML_TAGS:
+            self.open.append((tag, self.length, dict(attrs)))
+
+    def handle_endtag(self, tag):
+        for i in range(len(self.open) - 1, -1, -1):
+            if self.open[i][0] != tag:
+                continue
+            _, start, attrs = self.open.pop(i)
+            kind = TLEntityType[_HTML_TAGS[tag]]
+            entity = RawEntity(kind, start, self.length - start)
+            if kind == TLEntityType.TEXT_LINK:
+                entity.url = attrs.get("href")
+                if not entity.url:
+                    return
+            if kind == TLEntityType.CUSTOM_EMOJI:
+                if not str(attrs.get("emoji-id", "")).isdigit():
+                    return
+                entity.document_id = int(attrs["emoji-id"])
+            if entity.length > 0:
+                self.entities.append(entity)
+            return
+
+    def handle_data(self, data):
+        self.parts.append(data)
+        self.length += to_utf16_len(data)
+
+
+def parse_html(html):
+    parser = _Html()
+    parser.feed(html)
+    parser.close()
+    entities = sorted(parser.entities, key=lambda e: e.offset)
+    return ParsedMessage("".join(parser.parts), tuple(entities))
+''',
+    "hook_utils.py": r'''
+
+def set_field(obj, field_name, new_value):
+    return set_private_field(obj, field_name, new_value)
+''',
+    "android_utils.py": r'''
+
+def get_context():
+    return jclass("org.telegram.messenger.ApplicationLoader").applicationContext
+
+
+def get_activity():
+    return jclass("org.telegram.ui.LaunchActivity").instance
+
+
+def safe_call(fn, *args, **kwargs):
+    try:
+        return fn(*args, **kwargs)
+    except Exception:
+        import traceback
+        log(traceback.format_exc())
+        return None
+
+
+class OnTouchListener(dynamic_proxy(jclass("android.view.View$OnTouchListener"))):
+    def __init__(self, func):
+        super().__init__()
+        self.func = func
+
+    def onTouch(self, view, event):
+        return bool(safe_call(self.func, view, event))
+
+
+class OnKeyListener(dynamic_proxy(jclass("android.view.View$OnKeyListener"))):
+    def __init__(self, func):
+        super().__init__()
+        self.func = func
+
+    def onKey(self, view, code, event):
+        return bool(safe_call(self.func, view, code, event))
+
+
+class OnSeekBarChangeListener(dynamic_proxy(jclass("android.widget.SeekBar$OnSeekBarChangeListener"))):
+    def __init__(self, on_progress=None, on_start=None, on_stop=None):
+        super().__init__()
+        self.on_progress, self.on_start, self.on_stop = on_progress, on_start, on_stop
+
+    def onProgressChanged(self, bar, progress, from_user):
+        if self.on_progress:
+            safe_call(self.on_progress, bar, progress, from_user)
+
+    def onStartTrackingTouch(self, bar):
+        if self.on_start:
+            safe_call(self.on_start, bar)
+
+    def onStopTrackingTouch(self, bar):
+        if self.on_stop:
+            safe_call(self.on_stop, bar)
+''',
+    "client_utils.py": r'''
+
+def get_current_fragment():
+    return get_last_fragment()
+
+
+def show_error_bulletin(message, fragment=None):
+    from ui.bulletin import BulletinHelper
+    BulletinHelper.show_error(message, fragment)
+
+
+def show_info_bulletin(message, fragment=None):
+    from ui.bulletin import BulletinHelper
+    BulletinHelper.show_info(message, fragment)
+''',
+    "file_utils.py": r'''
+
+def get_plugin_dir(plugin_id):
+    path = os.path.join(get_plugins_dir(), "data", os.path.basename(str(plugin_id)))
+    os.makedirs(path, exist_ok=True)
+    return path
+
+
+def get_plugin_cache_dir(plugin_id):
+    path = os.path.join(get_cache_dir(), "plugins", os.path.basename(str(plugin_id)))
+    os.makedirs(path, exist_ok=True)
+    return path
+''',
+}
+
+
 def add_extra(library, python, read_text, write_text):
     for name, code in (("base_plugin.py", BASE), ("mata_loader.py", LOADER)):
+        target = python / name
+        write_text(target, read_text(target) + code)
+    for name, code in HELPERS.items():
         target = python / name
         write_text(target, read_text(target) + code)
     gradle = library / "build.gradle"

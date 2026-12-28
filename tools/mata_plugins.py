@@ -710,6 +710,45 @@ public class MataPluginSettingsActivity extends BaseFragment {
             }
             cell.setOnClickListener(v -> set(index, !on));
             view = cell;
+        } else if (type.equals("slider")) {
+            android.widget.LinearLayout box = new android.widget.LinearLayout(context);
+            box.setOrientation(android.widget.LinearLayout.VERTICAL);
+            box.setPadding(AndroidUtilities.dp(21), AndroidUtilities.dp(12), AndroidUtilities.dp(21), AndroidUtilities.dp(12));
+            android.widget.TextView label = new android.widget.TextView(context);
+            label.setTextSize(16);
+            label.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText));
+            float min = item.callAttr("get", "min").toFloat();
+            float max = item.callAttr("get", "max").toFloat();
+            float given = item.callAttr("get", "step").toFloat();
+            float step = given > 0 ? given : 1;
+            float current = item.callAttr("get", "value").toFloat();
+            boolean whole = step == Math.floor(step) && min == Math.floor(min);
+            String title = text(item, "text");
+            android.widget.SeekBar bar = new android.widget.SeekBar(context);
+            bar.setMax(Math.max(1, Math.round((max - min) / step)));
+            bar.setProgress(Math.round((current - min) / step));
+            label.setText(title + ": " + (whole ? String.valueOf(Math.round(current)) : String.valueOf(current)));
+            bar.setOnSeekBarChangeListener(new android.widget.SeekBar.OnSeekBarChangeListener() {
+                @Override
+                public void onProgressChanged(android.widget.SeekBar seek, int progress, boolean fromUser) {
+                    float value = min + progress * step;
+                    label.setText(title + ": " + (whole ? String.valueOf(Math.round(value)) : String.valueOf(value)));
+                }
+
+                @Override
+                public void onStartTrackingTouch(android.widget.SeekBar seek) {
+                }
+
+                @Override
+                public void onStopTrackingTouch(android.widget.SeekBar seek) {
+                    float value = min + seek.getProgress() * step;
+                    if (whole) set(index, Math.round(value));
+                    else set(index, value);
+                }
+            });
+            box.addView(label);
+            box.addView(bar);
+            view = box;
         } else {
             TextDetailSettingsCell cell = new TextDetailSettingsCell(context);
             cell.setMultilineDetail(true);
