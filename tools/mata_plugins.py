@@ -92,7 +92,11 @@ public final class MataPlugins {
             final int fails = prefs().getInt("fails", 0) + 1;
             prefs().edit().putInt("fails", fails).putBoolean("loading", false).commit();
             if (fails >= 2) {
-                prefs().edit().putBoolean("engine", false).putInt("fails", 0).commit();
+                final String culprit = prefs().getString("safe_current", "");
+                SharedPreferences.Editor editor = prefs().edit().putBoolean("engine", false).putInt("fails", 0)
+                        .putBoolean("safe_notice", true).putString("safe_culprit", culprit);
+                if (culprit.length() > 0) editor.putBoolean("on_" + culprit, false);
+                editor.commit();
                 return;
             }
         }
@@ -106,10 +110,26 @@ public final class MataPlugins {
         File[] files = dir().listFiles();
         if (files != null) {
             for (File file : files) {
-                if (prefs().getBoolean("on_" + file.getName(), false)) load(file);
+                if (!prefs().getBoolean("on_" + file.getName(), false)) continue;
+                prefs().edit().putString("safe_current", file.getName()).commit();
+                load(file);
             }
         }
-        prefs().edit().putBoolean("loading", false).putInt("fails", 0).commit();
+        prefs().edit().putString("safe_current", "").commit();
+        // a plugin can also crash the client a few seconds after it has loaded
+        Utilities.globalQueue.postRunnable(
+                () -> prefs().edit().putBoolean("loading", false).putInt("fails", 0).commit(), 10000);
+    }
+
+    /** Tells the person once that safe mode switched the plugins off. */
+    public static void showSafeNotice(android.app.Activity activity) {
+        if (!prefs().getBoolean("safe_notice", false) || activity.isFinishing()) return;
+        final String culprit = prefs().getString("safe_culprit", "");
+        prefs().edit().putBoolean("safe_notice", false).apply();
+        new org.telegram.ui.ActionBar.AlertDialog.Builder(activity).setTitle("Безопасный режим")
+                .setMessage("MataGram два раза подряд упал при запуске, поэтому плагины выключены."
+                        + (culprit.length() > 0 ? "\n\nПоследним загружался " + culprit + ", он отключён отдельно." : ""))
+                .setPositiveButton("Понятно", null).show();
     }
 
     /** Returns null on success, otherwise the error text. */

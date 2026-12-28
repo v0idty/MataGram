@@ -2,6 +2,7 @@
 import re
 
 from mata_translate import add_translate
+from mata_backup import JAVA as BACKUP_JAVA
 
 CONFIRM_JAVA = r'''package org.telegram.ui;
 
@@ -208,6 +209,7 @@ MAIN_ROWS = [
     (1264, "ROW_RELATIVE_ONLINE", "f_relative_online", "Время онлайна", "был(а) 5 минут назад", "SUN"),
     (1265, "ROW_ID_MODE", "f_id_mode", "Показывать ID и DC", "", "COOKIE"),
     (1266, "ROW_BOOST", "f_boost", "Ускорение загрузки", "", "BURST"),
+    (1267, "ROW_BACKUP", "f_backup", "Бэкап настроек", "", "SUN"),
 ]
 
 # rows that open a list instead of flipping, with the Java that names the current choice
@@ -215,6 +217,7 @@ CHOICE_ROWS = {
     "f_translator": ("MataTranslate.choose", "MataTranslate.name()"),
     "f_boost": ("MataFeatures.chooseBoost", "MataFeatures.boostName()"),
     "f_id_mode": ("MataFeatures.chooseId", "MataFeatures.idModeName()"),
+    "f_backup": ("MataBackup.choose", "MataBackup.hint()"),
 }
 
 
@@ -252,7 +255,7 @@ def add_main_rows(screen, read_text, write_text, replace_once):
     code = read_text(screen)
     if code.count(start) != 2:
         raise SystemExit("MataGram: expected two toggle lists, found %d" % code.count(start))
-    write_text(screen, code.replace(start, "return (id >= ROW_CONFIRM_STICKER && id <= ROW_NO_NEXT_CHANNEL) || (id >= ROW_ZALGO && id <= ROW_BOOST) || id == ROW_NAV_TOGGLE"))
+    write_text(screen, code.replace(start, "return (id >= ROW_CONFIRM_STICKER && id <= ROW_NO_NEXT_CHANNEL) || (id >= ROW_ZALGO && id <= ROW_BACKUP) || id == ROW_NAV_TOGGLE"))
 
 
 def add_id_row(profile, read_text, write_text, replace_once):
@@ -293,6 +296,7 @@ def add_features(ui, read_text, write_text, replace_once):
         write_text(path, replace_once(read_text(path), old, new, what))
 
     write_text(ui / "MataFeatures.java", CONFIRM_JAVA)
+    write_text(ui / "MataBackup.java", BACKUP_JAVA)
     add_translate(ui, read_text, write_text, replace_once)
 
     # faster downloads: bigger parts and more of them at once

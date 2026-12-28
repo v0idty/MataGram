@@ -5381,6 +5381,8 @@ def main() -> None:
     mata_tabs.patch(UPSTREAM, read_text, write_text, replace_once, fail)
     import mata_update
     mata_update.patch(UPSTREAM, read_text, write_text, replace_once, fail)
+    import mata_passcode
+    mata_passcode.patch(UPSTREAM, read_text, write_text, replace_once, fail)
 
     print("MaterialGram branding and package ID applied.")
     print("Telegram API credentials injected into the temporary build checkout (values hidden).")
