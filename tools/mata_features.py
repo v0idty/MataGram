@@ -252,7 +252,7 @@ def add_main_rows(screen, read_text, write_text, replace_once):
     code = read_text(screen)
     if code.count(start) != 2:
         raise SystemExit("MataGram: expected two toggle lists, found %d" % code.count(start))
-    write_text(screen, code.replace(start, "return (id >= ROW_ZALGO && id <= ROW_BOOST) || (id >= ROW_CONFIRM_STICKER && id <= ROW_NO_NEXT_CHANNEL) || id == ROW_NAV_TOGGLE"))
+    write_text(screen, code.replace(start, "return (id >= ROW_CONFIRM_STICKER && id <= ROW_NO_NEXT_CHANNEL) || (id >= ROW_ZALGO && id <= ROW_BOOST) || id == ROW_NAV_TOGGLE"))
 
 
 def add_id_row(profile, read_text, write_text, replace_once):

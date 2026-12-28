@@ -37,8 +37,8 @@ def patch(upstream, read_text, write_text, replace_once, fail):
         "the chat list title")])
 
     edit(ui / "ProfileActivity.java", [(
-        '"ID: " + (userId != 0 ? userId : chatId));\n',
-        '"ID: " + (userId != 0 ? userId : chatId));\n'
+        'org.telegram.ui.MataFeatures.idLabel(currentAccount, userId, chatId));\n',
+        'org.telegram.ui.MataFeatures.idLabel(currentAccount, userId, chatId));\n'
         '            if (userId != 0) {\n'
         '                otherItem.addSubItem(990002, R.drawable.msg_info, org.telegram.ui.MaterialGramSettings.registered(userId));\n'
         '            }\n',
