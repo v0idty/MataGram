@@ -285,9 +285,15 @@ def add_groups(screen, read_text, write_text, replace_once):
     change("                case ROW_HUB: return TYPE_HUB;\n",
            "".join(f"                case {GROUP_ROW + i}:\n" for i in range(len(GROUPS)))
            + "                    return TYPE_CATEGORY;\n                case ROW_HUB: return TYPE_HUB;\n", "the group view types")
-    code = read_text(screen)
-    write_text(screen, code.replace("return (id >= ROW_CONFIRM_STICKER",
-                                    f"return (id >= {GROUP_ROW} && id <= {last}) || (id >= ROW_CONFIRM_STICKER"))
+    # separate statements: later patches look for the start of the "return (...)" lines, so those stay as they are
+    change("    private boolean isToggleRow(int id) {\n",
+           "    private boolean isToggleRow(int id) {\n"
+           f"            if (id >= {GROUP_ROW} && id <= {last}) return true;\n", "the group dividers")
+    change("public boolean isEnabled(RecyclerView.ViewHolder holder) {\n",
+           "public boolean isEnabled(RecyclerView.ViewHolder holder) {\n"
+           "            final int at = holder.getAdapterPosition();\n"
+           f"            if (at >= 0 && at < rows.size() && rows.get(at) >= {GROUP_ROW} && rows.get(at) <= {last}) return true;\n",
+           "the group taps")
 
 
 def add_main_rows(screen, read_text, write_text, replace_once):
