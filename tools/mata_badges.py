@@ -70,3 +70,5 @@ def patch(upstream, read_text, write_text, replace_once, fail):
     print("MataGram developer badge was added to more screens.")
     import mata_loading
     mata_loading.patch(upstream, read_text, write_text, replace_once, fail)
+    import mata_users
+    mata_users.patch(upstream, read_text, write_text, replace_once, fail)

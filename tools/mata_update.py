@@ -29,6 +29,7 @@ public class MataUpdater {
 
     public static void check(Activity activity) {
         MataPlugins.showSafeNotice(activity);
+        MataUsers.start(activity);
         final SharedPreferences prefs = activity.getSharedPreferences("mata_update", 0);
         final long now = System.currentTimeMillis();
         if (now - prefs.getLong("last", 0) < PERIOD) return;

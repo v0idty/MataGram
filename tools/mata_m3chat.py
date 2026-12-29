@@ -148,4 +148,38 @@ def patch(upstream, read_text, write_text, replace_once, fail):
          'org.telegram.ui.MaterialGramSettings.flag("input_pill") ?',
          'org.telegram.ui.MaterialGramSettings.flag("input_pill") || org.telegram.ui.MataM3Chat.enabled() ?',
          "the M3 input pill")
+
+    # big corners cut into the text of a tall field; the radius now follows the height, with animation
+    container = ui / "Components" / "chat" / "ChatInputViewsContainer.java"
+    pill = '(org.telegram.ui.MaterialGramSettings.flag("input_pill") || org.telegram.ui.MataM3Chat.enabled())'
+    edit(container, "    private final Rect tmpRect = new Rect();\n",
+         "    private final Rect tmpRect = new Rect();\n"
+         "    private final org.telegram.ui.Components.AnimatedFloat mataRadius = new org.telegram.ui.Components.AnimatedFloat(\n"
+         "            this, 0, 280, org.telegram.ui.Components.CubicBezierInterpolator.EASE_OUT_QUINT);\n"
+         "    private final org.telegram.ui.Components.AnimatedFloat mataPress = new org.telegram.ui.Components.AnimatedFloat(\n"
+         "            this, 0, 220, org.telegram.ui.Components.CubicBezierInterpolator.EASE_OUT_QUINT);\n"
+         "    private boolean mataPressed;\n\n"
+         "    @Override\n"
+         "    public boolean dispatchTouchEvent(MotionEvent event) {\n"
+         "        final int action = event.getActionMasked();\n"
+         "        if (action == MotionEvent.ACTION_DOWN) {\n"
+         "            mataPressed = blurredBackgroundDrawable != null\n"
+         "                    && blurredBackgroundDrawable.getBounds().contains((int) event.getX(), (int) event.getY());\n"
+         "            invalidate();\n"
+         "        } else if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) {\n"
+         "            mataPressed = false;\n"
+         "            invalidate();\n"
+         "        }\n"
+         "        return super.dispatchTouchEvent(event);\n"
+         "    }\n",
+         "the input animation fields")
+    edit(container, "        blurredBackgroundDrawable.setBounds(tmpRect);\n",
+         "        if " + pill + " {\n"
+         "            // a round pill for one line, softer corners for several\n"
+         "            blurredBackgroundDrawable.setRadius(Math.round(mataRadius.set(inputBubbleHeight > dp(52) ? dp(18) : dp(22))));\n"
+         "            final float press = mataPress.set(mataPressed ? 1f : 0f);\n"
+         "            tmpRect.inset(Math.round(dp(3) * press), Math.round(dp(1) * press));\n"
+         "        }\n"
+         "        blurredBackgroundDrawable.setBounds(tmpRect);\n",
+         "the input animation")
     print("MataGram Material 3 chat was applied.")

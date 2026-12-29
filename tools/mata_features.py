@@ -3,6 +3,8 @@ import re
 
 from mata_translate import add_translate
 from mata_backup import JAVA as BACKUP_JAVA
+from mata_ai import JAVA as AI_JAVA
+from mata_calc import JAVA as CALC_JAVA
 
 CONFIRM_JAVA = r'''package org.telegram.ui;
 
@@ -14,6 +16,10 @@ public class MataFeatures {
 
     public static boolean on(String key) {
         if ("f_boost".equals(key)) return boost() != 0;
+        if ("f_badge".equals(key)) return MataUsers.shared();
+        if ("f_ai".equals(key)) return MataAi.ready();
+        if ("f_calc".equals(key)) return MataCalc.enabled();
+        if ("f_distance".equals(key)) return org.telegram.messenger.SharedConfig.distanceSystemType != 0;
         if ("f_id_mode".equals(key)) return idMode() != 0;
         if ("f_translator".equals(key)) return MataTranslate.active();
         if ("f_translate_button".equals(key)) return translator().isContextTranslateEnabled();
@@ -28,7 +34,8 @@ public class MataFeatures {
 
     public static void toggle(String key) {
         boolean value = !on(key);
-        if ("f_translate_button".equals(key)) translator().setContextTranslateEnabled(value);
+        if ("f_badge".equals(key)) MataUsers.toggle();
+        else if ("f_translate_button".equals(key)) translator().setContextTranslateEnabled(value);
         else if ("f_translate_chat".equals(key)) translator().setChatTranslateEnabled(value);
         else MataPlugins.prefs().edit().putBoolean(key, value).apply();
     }
@@ -210,6 +217,10 @@ MAIN_ROWS = [
     (1265, "ROW_ID_MODE", "f_id_mode", "Показывать ID и DC", "", "COOKIE"),
     (1266, "ROW_BOOST", "f_boost", "Ускорение загрузки", "", "BURST"),
     (1267, "ROW_BACKUP", "f_backup", "Бэкап настроек", "", "SUN"),
+    (1268, "ROW_AI", "f_ai", "AI Chat", "", "COOKIE"),
+    (1269, "ROW_CALC", "f_calc", "Вычисления", "", "SUN"),
+    (1270, "ROW_DISTANCE", "f_distance", "Мера расстояния", "", "CLOVER"),
+    (1271, "ROW_BADGE", "f_badge", "Мой значок", "Виден в MataGram", "COOKIE"),
 ]
 
 # rows that open a list instead of flipping, with the Java that names the current choice
@@ -218,6 +229,9 @@ CHOICE_ROWS = {
     "f_boost": ("MataFeatures.chooseBoost", "MataFeatures.boostName()"),
     "f_id_mode": ("MataFeatures.chooseId", "MataFeatures.idModeName()"),
     "f_backup": ("MataBackup.choose", "MataBackup.hint()"),
+    "f_ai": ("MataAi.open", "MataAi.hint()"),
+    "f_calc": ("MataCalc.open", "MataCalc.hint()"),
+    "f_distance": ("MataCalc.chooseDistance", "MataCalc.distanceName()"),
 }
 
 
@@ -255,7 +269,7 @@ def add_main_rows(screen, read_text, write_text, replace_once):
     code = read_text(screen)
     if code.count(start) != 2:
         raise SystemExit("MataGram: expected two toggle lists, found %d" % code.count(start))
-    write_text(screen, code.replace(start, "return (id >= ROW_CONFIRM_STICKER && id <= ROW_NO_NEXT_CHANNEL) || (id >= ROW_ZALGO && id <= ROW_BACKUP) || id == ROW_NAV_TOGGLE"))
+    write_text(screen, code.replace(start, "return (id >= ROW_CONFIRM_STICKER && id <= ROW_NO_NEXT_CHANNEL) || (id >= ROW_ZALGO && id <= ROW_BADGE) || id == ROW_NAV_TOGGLE"))
 
 
 def add_id_row(profile, read_text, write_text, replace_once):
@@ -297,6 +311,12 @@ def add_features(ui, read_text, write_text, replace_once):
 
     write_text(ui / "MataFeatures.java", CONFIRM_JAVA)
     write_text(ui / "MataBackup.java", BACKUP_JAVA)
+    write_text(ui / "MataAi.java", AI_JAVA)
+    write_text(ui / "MataCalc.java", CALC_JAVA)
+    change(ui / "Components" / "EditTextCaption.java",
+           "        setClipToPadding(true);\n    }\n\n    protected void onLineCountChanged",
+           "        setClipToPadding(true);\n        org.telegram.ui.MataCalc.attach(this);\n    }\n\n    protected void onLineCountChanged",
+           "the message input calculator")
     add_translate(ui, read_text, write_text, replace_once)
 
     # faster downloads: bigger parts and more of them at once
