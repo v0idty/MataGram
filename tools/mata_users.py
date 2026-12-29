@@ -4,9 +4,20 @@
 URL = "https://matagram-badge.arturuseinov67.workers.dev"
 
 ICON = '''<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp" android:height="24dp" android:viewportWidth="1024" android:viewportHeight="1024">
+    <path android:fillColor="#10B56D" android:pathData="M512,0a512,512 0,1 0,0 1024a512,512 0,1 0,0 -1024z"/>
+    <group android:pivotX="484" android:pivotY="545" android:scaleX="1.25" android:scaleY="1.25"
+        android:translateX="28" android:translateY="-33">
+        <path android:fillColor="#FFFFFF" android:pathData="M510,773C480,708 450,650 410,608C375,572 320,548 260,521C220,502 222,446 260,433L668,292C708,278 747,318 735,358L597,770C582,808 528,811 510,773Z"/>
+    </group>
+</vector>
+'''
+
+CREATOR_ICON = '''<vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="24dp" android:height="24dp" android:viewportWidth="24" android:viewportHeight="24">
-    <path android:fillColor="#2EAD5B" android:pathData="M12,0a12,12 0,1 0,0 24a12,12 0,1 0,0 -24z"/>
-    <path android:fillColor="#FFFFFF" android:pathData="M5,11.5L18,6.5Q19,6.2 18.8,7.3L16.700,17Q16.500,18 15.600,17.4L12.300,15L10.600,16.700Q10,17.200 10,16.300L10.200,13.800L16,8.700L8.700,13.200L5.400,12.200Q4.400,11.800 5,11.500z"/>
+    <path android:fillColor="#7C4DFF" android:pathData="M12,0a12,12 0,1 0,0 24a12,12 0,1 0,0 -24z"/>
+    <path android:fillColor="#FFFFFF" android:pathData="M8.6,7.6C8.6,6.7 9.6,6.2 10.3,6.7L16.8,11.1C17.5,11.6 17.5,12.5 16.8,13L10.3,17.4C9.6,17.9 8.6,17.4 8.6,16.5Z"/>
+    <path android:fillColor="#FFD54F" android:pathData="M17.5,3.8Q18,6 20.2,6.5Q18,7 17.5,9.2Q17,7 14.8,6.5Q17,6 17.5,3.8Z"/>
 </vector>
 '''
 
@@ -30,7 +41,6 @@ import org.telegram.messenger.FileLog;
 import org.telegram.messenger.R;
 import org.telegram.messenger.UserConfig;
 import org.telegram.messenger.Utilities;
-import org.telegram.ui.ActionBar.AlertDialog;
 import org.telegram.ui.ActionBar.BaseFragment;
 import org.telegram.ui.ActionBar.SimpleTextView;
 import org.telegram.ui.Components.BulletinFactory;
@@ -47,6 +57,13 @@ public final class MataUsers {
     private static final String SERVER = "@URL@";
     private static volatile Set<String> ids;
     private static long checked;
+    // контент-креаторы: чтобы добавить ещё одного, допиши ID через запятую
+    private static final long[] CREATORS = {8545691206L};
+
+    private static boolean creator(long userId) {
+        for (long id : CREATORS) if (id == userId) return true;
+        return false;
+    }
 
     private static final class Badge extends ImageSpan {
         Badge(Drawable drawable) {
@@ -71,18 +88,12 @@ public final class MataUsers {
         if (SERVER.isEmpty() || activity == null) return;
         refresh();
         if (!UserConfig.getInstance(UserConfig.selectedAccount).isClientActivated()) return;
-        if (prefs().getBoolean("asked", false)) {
-            sync();
-            return;
+        // новые установки: значок включён сразу; кто раньше нажал «Не надо», у того остаётся выключен
+        if (!prefs().contains("share")) {
+            prefs().edit().putBoolean("share", !prefs().getBoolean("asked", false))
+                    .putBoolean("asked", true).apply();
         }
-        prefs().edit().putBoolean("asked", true).apply();
-        new AlertDialog.Builder(activity).setTitle("Значок MataGram")
-                .setMessage("Показывать другим пользователям MataGram зелёный значок рядом с твоим именем? Для этого на наш сервер отправится только ID твоего аккаунта. Отключить можно в «Основных».")
-                .setPositiveButton("Показывать", (d, w) -> {
-                    prefs().edit().putBoolean("share", true).apply();
-                    sync();
-                })
-                .setNegativeButton("Не надо", null).show();
+        sync();
     }
 
     private static HttpURLConnection open() throws Exception {
@@ -153,8 +164,10 @@ public final class MataUsers {
     }
 
     public static CharSequence mark(CharSequence text, long userId) {
-        if (SERVER.isEmpty() || text == null || !has(userId)) return text;
-        Drawable icon = ApplicationLoader.applicationContext.getDrawable(R.drawable.ic_badge_mata);
+        boolean creator = creator(userId);
+        if (text == null || !creator && (SERVER.isEmpty() || !has(userId))) return text;
+        Drawable icon = ApplicationLoader.applicationContext.getDrawable(
+                creator ? R.drawable.ic_badge_creator : R.drawable.ic_badge_mata);
         if (icon == null) return text;
         icon.setBounds(0, 0, AndroidUtilities.dp(16), AndroidUtilities.dp(16));
         SpannableStringBuilder result = new SpannableStringBuilder(text).append("  ");
@@ -164,22 +177,23 @@ public final class MataUsers {
 
     /** In a profile, a tap on the name with the badge explains it at the bottom of the screen. */
     public static CharSequence profile(BaseFragment fragment, CharSequence text, long userId) {
-        if (!SERVER.isEmpty() && has(userId)) {
-            AndroidUtilities.runOnUIThread(() -> listen(fragment, fragment.getFragmentView()), 300);
+        if (creator(userId) || !SERVER.isEmpty() && has(userId)) {
+            String about = creator(userId) ? "Контент-креатор MataGram" : "Это пользователь MataGram❤️";
+            AndroidUtilities.runOnUIThread(() -> listen(fragment, fragment.getFragmentView(), about), 300);
         }
         return text;
     }
 
-    private static void listen(BaseFragment fragment, View view) {
+    private static void listen(BaseFragment fragment, View view, String about) {
         if (view instanceof SimpleTextView) {
             CharSequence text = ((SimpleTextView) view).getText();
             if (text instanceof Spanned && ((Spanned) text).getSpans(0, text.length(), Badge.class).length > 0) {
                 view.setOnClickListener(v -> BulletinFactory.of(fragment)
-                        .createSimpleBulletin(R.raw.chats_infotip, "Это пользователь MataGram❤️").show());
+                        .createSimpleBulletin(R.raw.chats_infotip, about).show());
             }
         } else if (view instanceof ViewGroup) {
             ViewGroup group = (ViewGroup) view;
-            for (int i = 0; i < group.getChildCount(); i++) listen(fragment, group.getChildAt(i));
+            for (int i = 0; i < group.getChildCount(); i++) listen(fragment, group.getChildAt(i), about);
         }
     }
 }
@@ -191,6 +205,7 @@ def patch(upstream, read_text, write_text, replace_once, fail):
     ui = main / "java" / "org" / "telegram" / "ui"
     write_text(ui / "MataUsers.java", JAVA.replace("@URL@", URL.rstrip("/")))
     write_text(main / "res" / "drawable" / "ic_badge_mata.xml", ICON)
+    write_text(main / "res" / "drawable" / "ic_badge_creator.xml", CREATOR_ICON)
 
     def edit(path, old, new, what):
         write_text(path, replace_once(read_text(path), old, new, what))

@@ -235,6 +235,61 @@ CHOICE_ROWS = {
 }
 
 
+# подстраницы «Основных»: название, подпись, форма значка, id строк внутри
+GROUPS = [
+    ("Отправка и листание", "Подтверждения, камера, каналы", "SUN", (122, 123, 124, 125)),
+    ("Текст и перевод", "Перевод чатов, фильтр Zalgo", "CLOVER", (1261, 1262, 1263, 1260)),
+    ("Профиль и статус", "Онлайн, ID, значок", "COOKIE", (1264, 1265, 1271)),
+    ("Числа, время, уведомления", "Форматы и перемотка", "BURST", (70, 71, 154, 72)),
+    ("Инструменты", "ИИ, вычисления, загрузка, бэкап", "SUN", (1268, 1269, 1270, 1266, 1267)),
+]
+GROUP_ROW = 1280
+
+
+def add_groups(screen, read_text, write_text, replace_once):
+    """Fold the long General page into subpages. Rows not listed in GROUPS stay on the page itself."""
+    def change(old, new, what):
+        write_text(screen, replace_once(read_text(screen), old, new, what))
+
+    ids = ", ".join("{%s}" % ", ".join(map(str, rows)) for *_, rows in GROUPS)
+    titles = ", ".join('"%s"' % title for title, *_ in GROUPS)
+    last = GROUP_ROW + len(GROUPS) - 1
+    change("    private void updateRows() {\n",
+           "    private static final int PAGE_GROUP = 100;\n"
+           f"    private static final int[][] MATA_GROUPS = {{{ids}}};\n"
+           f"    private static final String[] MATA_GROUP_TITLES = {{{titles}}};\n\n"
+           "    private void updateRows() {\n"
+           "        updateAllRows();\n"
+           "        if (page >= PAGE_GROUP) {\n"
+           "            rows.removeIf(id -> id != ROW_RESTART);\n"
+           "            for (int id : MATA_GROUPS[page - PAGE_GROUP]) rows.add(id);\n"
+           "        } else if (page == PAGE_MAIN) {\n"
+           "            for (int[] group : MATA_GROUPS) for (int id : group) rows.remove(Integer.valueOf(id));\n"
+           "            int at = rows.contains(ROW_RESTART) ? 1 : 0;\n"
+           f"            for (int i = 0; i < MATA_GROUPS.length; i++) rows.add(at++, {GROUP_ROW} + i);\n"
+           "        }\n"
+           "    }\n\n"
+           "    private void updateAllRows() {\n", "the grouped rows")
+    change("    private String pageTitle() {\n",
+           "    private String pageTitle() {\n"
+           "        if (page >= PAGE_GROUP) return MATA_GROUP_TITLES[page - PAGE_GROUP];\n", "the group titles")
+    change("        } else if (id == ROW_NO_TAIL) {\n",
+           f"        }} else if (id >= {GROUP_ROW} && id <= {last}) {{\n"
+           f"            presentFragment(new MaterialGramSettingsActivity(PAGE_GROUP + id - {GROUP_ROW}));\n"
+           "        } else if (id == ROW_NO_TAIL) {\n", "the group clicks")
+    change("                case ROW_MAIN_INFO: info(",
+           "".join(f'                case {GROUP_ROW + i}: ((MaterialGramCategoryCell) holder.itemView).set("{title}", "{sub}", '
+                   f"R.drawable.mg_icon_chats, MaterialGramShapes.{shape}, true, {'true' if i < len(GROUPS) - 1 else 'false'}); break;\n"
+                   for i, (title, sub, shape, _) in enumerate(GROUPS))
+           + "                case ROW_MAIN_INFO: info(", "the group bindings")
+    change("                case ROW_HUB: return TYPE_HUB;\n",
+           "".join(f"                case {GROUP_ROW + i}:\n" for i in range(len(GROUPS)))
+           + "                    return TYPE_CATEGORY;\n                case ROW_HUB: return TYPE_HUB;\n", "the group view types")
+    code = read_text(screen)
+    write_text(screen, code.replace("return (id >= ROW_CONFIRM_STICKER",
+                                    f"return (id >= {GROUP_ROW} && id <= {last}) || (id >= ROW_CONFIRM_STICKER"))
+
+
 def add_main_rows(screen, read_text, write_text, replace_once):
     """Put the client features on the General page, in the same style as its other switches."""
     def before(anchor, new, what):
@@ -351,6 +406,7 @@ def add_features(ui, read_text, write_text, replace_once):
            "    }\n\n"
            "    private void generateRawCaption() {\n", "the media caption")
     add_main_rows(ui / "MaterialGramSettingsActivity.java", read_text, write_text, replace_once)
+    add_groups(ui / "MaterialGramSettingsActivity.java", read_text, write_text, replace_once)
 
     # ID in the profile menu
     profile = ui / "ProfileActivity.java"
