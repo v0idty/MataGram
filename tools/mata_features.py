@@ -19,6 +19,7 @@ public class MataFeatures {
         if ("f_badge".equals(key)) return MataUsers.shared();
         if ("f_ai".equals(key)) return MataAi.ready();
         if ("f_calc".equals(key)) return MataCalc.enabled();
+        if ("f_glass".equals(key)) return org.telegram.messenger.LiteMode.isEnabled(org.telegram.messenger.LiteMode.FLAG_LIQUID_GLASS);
         if ("f_distance".equals(key)) return org.telegram.messenger.SharedConfig.distanceSystemType != 0;
         if ("f_id_mode".equals(key)) return idMode() != 0;
         if ("f_translator".equals(key)) return MataTranslate.active();
@@ -221,6 +222,9 @@ MAIN_ROWS = [
     (1269, "ROW_CALC", "f_calc", "Вычисления", "", "SUN"),
     (1270, "ROW_DISTANCE", "f_distance", "Мера расстояния", "", "CLOVER"),
     (1271, "ROW_BADGE", "f_badge", "Мой значок", "Виден в MataGram", "COOKIE"),
+    (1272, "ROW_GLASS", "f_glass", "Liquid Glass", "", "CLOVER"),
+    (1273, "ROW_IOS_MENU", "f_ios_menu", "Меню как на iOS", "Значки справа", "COOKIE"),
+    (1274, "ROW_IOS_SPRING", "f_ios_spring", "Пружинные переходы", "Как на iOS", "SUN"),
 ]
 
 # rows that open a list instead of flipping, with the Java that names the current choice
@@ -232,6 +236,7 @@ CHOICE_ROWS = {
     "f_ai": ("MataAi.open", "MataAi.hint()"),
     "f_calc": ("MataCalc.open", "MataCalc.hint()"),
     "f_distance": ("MataCalc.chooseDistance", "MataCalc.distanceName()"),
+    "f_glass": ("MataGlass.open", "MataGlass.hint()"),
 }
 
 
@@ -330,7 +335,7 @@ def add_main_rows(screen, read_text, write_text, replace_once):
     code = read_text(screen)
     if code.count(start) != 2:
         raise SystemExit("MataGram: expected two toggle lists, found %d" % code.count(start))
-    write_text(screen, code.replace(start, "return (id >= ROW_CONFIRM_STICKER && id <= ROW_NO_NEXT_CHANNEL) || (id >= ROW_ZALGO && id <= ROW_BADGE) || id == ROW_NAV_TOGGLE"))
+    write_text(screen, code.replace(start, "return (id >= ROW_CONFIRM_STICKER && id <= ROW_NO_NEXT_CHANNEL) || (id >= ROW_ZALGO && id <= ROW_IOS_SPRING) || id == ROW_NAV_TOGGLE"))
 
 
 def add_id_row(profile, read_text, write_text, replace_once):

@@ -1,0 +1,950 @@
+{
+"Я могу смотреть сквозь стекло, оно мне не мешает.": [
+"I can look through glass, it doesn't bother me.",
+"Ich kann durch Glas sehen, es stört mich nicht."
+],
+"Отправить GIF?": [
+"Send GIF?",
+"GIF senden?"
+],
+"Отправить стикер?": [
+"Send sticker?",
+"Sticker senden?"
+],
+"ID скопирован": [
+"ID copied",
+"ID kopiert"
+],
+"Материалы 18+ скрыты": [
+"18+ content hidden",
+"18+-Inhalte ausgeblendet"
+],
+"Свой": [
+"Custom",
+"Eigener"
+],
+"Добавь свой API-ключ": [
+"Add your API key",
+"Füge deinen API-Schlüssel hinzu"
+],
+"Спросить ИИ": [
+"Ask AI",
+"KI fragen"
+],
+"Сервисы": [
+"Services",
+"Dienste"
+],
+"Роль: ": [
+"Role: ",
+"Rolle: "
+],
+"История сообщений: ": [
+"Message history: ",
+"Nachrichtenverlauf: "
+],
+"вкл.": [
+"on",
+"an"
+],
+"выкл.": [
+"off",
+"aus"
+],
+"Закрыть": [
+"Close",
+"Schließen"
+],
+"+ Новый сервис": [
+"+ New service",
+"+ Neuer Dienst"
+],
+"Удалить выбранный": [
+"Delete selected",
+"Ausgewählten löschen"
+],
+"Провайдер": [
+"Provider",
+"Anbieter"
+],
+"Отмена": [
+"Cancel",
+"Abbrechen"
+],
+"Адрес API (https://…/v1)": [
+"API address (https://…/v1)",
+"API-Adresse (https://…/v1)"
+],
+"Модель": [
+"Model",
+"Modell"
+],
+"API-ключ": [
+"API key",
+"API-Schlüssel"
+],
+"Сохранить": [
+"Save",
+"Speichern"
+],
+"Нужны адрес https, модель и ключ": [
+"Enter an https address, model and key",
+"https-Adresse, Modell und Schlüssel nötig"
+],
+"+ Новая роль": [
+"+ New role",
+"+ Neue Rolle"
+],
+"Роли": [
+"Roles",
+"Rollen"
+],
+"Название": [
+"Name",
+"Name"
+],
+"Инструкция для ИИ": [
+"Instruction for the AI",
+"Anweisung für die KI"
+],
+"Новая роль": [
+"New role",
+"Neue Rolle"
+],
+"Твой вопрос или текст": [
+"Your question or text",
+"Deine Frage oder dein Text"
+],
+"Отправить": [
+"Send",
+"Senden"
+],
+"Жду ответ…": [
+"Waiting for reply…",
+"Warte auf Antwort…"
+],
+"Ошибка: ": [
+"Error: ",
+"Fehler: "
+],
+"Копировать": [
+"Copy",
+"Kopieren"
+],
+"Настройки и плагины в файл": [
+"Settings and plugins to a file",
+"Einstellungen und Plugins als Datei"
+],
+"Бэкап настроек": [
+"Settings backup",
+"Einstellungen sichern"
+],
+"Сохранить в файл": [
+"Save to file",
+"In Datei speichern"
+],
+"Восстановить из файла": [
+"Restore from file",
+"Aus Datei wiederherstellen"
+],
+"Бэкап сохранён": [
+"Backup saved",
+"Sicherung gespeichert"
+],
+"Не получилось: ": [
+"Failed: ",
+"Fehlgeschlagen: "
+],
+"Файл слишком большой": [
+"File is too large",
+"Datei ist zu groß"
+],
+"Это не бэкап MataGram": [
+"This is not a MataGram backup",
+"Das ist keine MataGram-Sicherung"
+],
+"Восстановить бэкап?": [
+"Restore backup?",
+"Sicherung wiederherstellen?"
+],
+"Плагины из файла получат доступ к клиенту и аккаунту. Восстанавливай только свой бэкап. После этого MataGram закроется.": [
+"Plugins from the file will get access to the client and your account. Restore only your own backup. MataGram will then close.",
+"Plugins aus der Datei erhalten Zugriff auf die App und dein Konto. Stelle nur eigene Sicherungen wieder her. Danach wird MataGram geschlossen."
+],
+"Восстановить": [
+"Restore",
+"Wiederherstellen"
+],
+"Плохой путь в архиве": [
+"Bad path in archive",
+"Ungültiger Pfad im Archiv"
+],
+"Напиши «2+2=» и нажми пробел": [
+"Type «2+2=» and press space",
+"Tippe «2+2=» und dann Leertaste"
+],
+"Выключено": [
+"Off",
+"Aus"
+],
+"Показывать результат": [
+"Show result",
+"Ergebnis anzeigen"
+],
+"Калькулятор": [
+"Calculator",
+"Taschenrechner"
+],
+"Валюты": [
+"Currencies",
+"Währungen"
+],
+"Единицы измерения": [
+"Units",
+"Einheiten"
+],
+"Часовые пояса": [
+"Time zones",
+"Zeitzonen"
+],
+"Разделять разряды": [
+"Digit grouping",
+"Zifferngruppierung"
+],
+"Углы в градусах": [
+"Angles in degrees",
+"Winkel in Grad"
+],
+"Валюта по умолчанию: ": [
+"Default currency: ",
+"Standardwährung: "
+],
+"Примеры": [
+"Examples",
+"Beispiele"
+],
+"Результаты вычислений": [
+"Calculation results",
+"Rechenergebnisse"
+],
+"Валюта по умолчанию": [
+"Default currency",
+"Standardwährung"
+],
+"Понятно": [
+"Got it",
+"Verstanden"
+],
+"Автоматически": [
+"Automatic",
+"Automatisch"
+],
+"Километры": [
+"Kilometers",
+"Kilometer"
+],
+"Мили": [
+"Miles",
+"Meilen"
+],
+"Мера расстояния": [
+"Distance units",
+"Entfernungseinheit"
+],
+" д ": [
+" d ",
+" T "
+],
+" ч ": [
+" h ",
+" Std. "
+],
+" мин": [
+" min",
+" Min."
+],
+"был(а) только что": [
+"last seen just now",
+"gerade eben online"
+],
+"был(а) ": [
+"last seen ",
+"zuletzt online vor "
+],
+"минуту": [
+"min",
+"Min."
+],
+"минуты": [
+"min",
+"Min."
+],
+"минут": [
+"min",
+"Min."
+],
+" назад": [
+" ago",
+" "
+],
+"час": [
+"h",
+"Std."
+],
+"часа": [
+"h",
+"Std."
+],
+"часов": [
+"h",
+"Std."
+],
+"Скрыть": [
+"Hide",
+"Ausblenden"
+],
+"Показывать ID и DC": [
+"Show ID and DC",
+"ID und DC anzeigen"
+],
+"позже: ": [
+"later: ",
+"später: "
+],
+"\\nАккаунт создан ": [
+"\\nAccount created ",
+"\\nKonto erstellt "
+],
+"Откл.": [
+"Off",
+"Aus"
+],
+"Быстро": [
+"Fast",
+"Schnell"
+],
+"Ультра": [
+"Ultra",
+"Ultra"
+],
+"Ускорение загрузки": [
+"Download boost",
+"Download-Beschleunigung"
+],
+"Ультра-ускорение может вызывать проблемы с загрузкой файлов на медленном интернет-соединении.": [
+"Ultra boost may cause file loading problems on a slow connection.",
+"Ultra kann bei langsamer Verbindung Probleme beim Laden verursachen."
+],
+"Готово": [
+"Done",
+"Fertig"
+],
+"Скачать в «Загрузки»": [
+"Save to Downloads",
+"In „Downloads“ speichern"
+],
+"Открыть": [
+"Open",
+"Öffnen"
+],
+"Сохранено в «Загрузки»": [
+"Saved to Downloads",
+"In „Downloads“ gespeichert"
+],
+"Копировать фото": [
+"Copy photo",
+"Foto kopieren"
+],
+"Повторить": [
+"Repeat",
+"Wiederholen"
+],
+"Очистить": [
+"Clear",
+"Leeren"
+],
+"История сообщения": [
+"Message history",
+"Nachrichtenverlauf"
+],
+"Детали": [
+"Details",
+"Details"
+],
+"Ещё": [
+"More",
+"Mehr"
+],
+"Сохранено в «Избранное»": [
+"Saved to Saved Messages",
+"In „Gespeichertes“ gesichert"
+],
+"Файл удалён с телефона": [
+"File removed from phone",
+"Datei vom Handy gelöscht"
+],
+"Не удалось удалить файл": [
+"Could not delete file",
+"Datei konnte nicht gelöscht werden"
+],
+"Сначала загрузите фото": [
+"Download the photo first",
+"Lade zuerst das Foto"
+],
+"Фото скопировано": [
+"Photo copied",
+"Foto kopiert"
+],
+"ID сообщения: ": [
+"Message ID: ",
+"Nachrichten-ID: "
+],
+"\\nID чата: ": [
+"\\nChat ID: ",
+"\\nChat-ID: "
+],
+"\\nID отправителя: ": [
+"\\nSender ID: ",
+"\\nAbsender-ID: "
+],
+"\\nОтправлено: ": [
+"\\nSent: ",
+"\\nGesendet: "
+],
+"\\nИзменено: ": [
+"\\nEdited: ",
+"\\nBearbeitet: "
+],
+"\\nПросмотры: ": [
+"\\nViews: ",
+"\\nAufrufe: "
+],
+"\\nПересылки: ": [
+"\\nForwards: ",
+"\\nWeiterleitungen: "
+],
+"\\nФайл: ": [
+"\\nFile: ",
+"\\nDatei: "
+],
+"\\nРазмер: ": [
+"\\nSize: ",
+"\\nGröße: "
+],
+"Версия ": [
+"Version ",
+"Version "
+],
+"автор не указан": [
+"unknown author",
+"Autor unbekannt"
+],
+"Без описания": [
+"No description",
+"Keine Beschreibung"
+],
+"Плагин получает полный доступ к аккаунту: может читать переписку и действовать от твоего имени. Ставь только от тех, кому доверяешь.": [
+"The plugin gets full access to your account: it can read chats and act on your behalf. Install only from people you trust.",
+"Das Plugin erhält vollen Zugriff auf dein Konto: Es kann Chats lesen und in deinem Namen handeln. Installiere nur von Personen, denen du vertraust."
+],
+"Включить после установки": [
+"Enable after install",
+"Nach Installation aktivieren"
+],
+"Установить": [
+"Install",
+"Installieren"
+],
+"Плагин установлен": [
+"Plugin installed",
+"Plugin installiert"
+],
+"Плагин запущен": [
+"Plugin started",
+"Plugin gestartet"
+],
+"Установлен, но не запустился: ": [
+"Installed but did not start: ",
+"Installiert, aber nicht gestartet: "
+],
+"Плагин установлен, запускается…": [
+"Plugin installed, starting…",
+"Plugin installiert, startet…"
+],
+"Не удалось установить: ": [
+"Could not install: ",
+"Installation fehlgeschlagen: "
+],
+"Ошибка настроек: ": [
+"Settings error: ",
+"Einstellungsfehler: "
+],
+"Безопасный режим": [
+"Safe mode",
+"Abgesicherter Modus"
+],
+"MataGram два раза подряд упал при запуске, поэтому плагины выключены.": [
+"MataGram crashed twice at startup, so plugins are disabled.",
+"MataGram ist zweimal beim Start abgestürzt, daher sind Plugins deaktiviert."
+],
+"\\n\\nПоследним загружался ": [
+"\\n\\nLast loaded: ",
+"\\n\\nZuletzt geladen: "
+],
+", он отключён отдельно.": [
+", it was disabled separately.",
+", es wurde einzeln deaktiviert."
+],
+"Не удалось сохранить плагин": [
+"Could not save plugin",
+"Plugin konnte nicht gespeichert werden"
+],
+"Плагины": [
+"Plugins",
+"Plugins"
+],
+"Движок плагинов (бета)": [
+"Plugin engine (beta)",
+"Plugin-Engine (Beta)"
+],
+"Движок выключится после перезапуска приложения.": [
+"The engine will turn off after restarting the app.",
+"Die Engine wird nach einem Neustart der App deaktiviert."
+],
+"Плагин получает доступ ко всему аккаунту: может читать переписку и действовать от твоего имени. Ставь только те, чьему автору доверяешь.": [
+"The plugin gets access to your whole account: it can read chats and act on your behalf. Install only if you trust the author.",
+"Das Plugin erhält Zugriff auf dein ganzes Konto: Es kann Chats lesen und in deinem Namen handeln. Installiere es nur, wenn du dem Autor vertraust."
+],
+"Установить из файла": [
+"Install from file",
+"Aus Datei installieren"
+],
+"Плагин не запустился:\\n": [
+"Plugin did not start:\\n",
+"Plugin nicht gestartet:\\n"
+],
+"установлено": [
+"installed",
+"installiert"
+],
+"активно": [
+"active",
+"aktiv"
+],
+"выключено": [
+"disabled",
+"deaktiviert"
+],
+"Поиск плагинов": [
+"Search plugins",
+"Plugins suchen"
+],
+"◌ ВЫКЛЮЧАЕТСЯ…": [
+"◌ TURNING OFF…",
+"◌ WIRD BEENDET…"
+],
+"◌ ЗАПУСКАЕТСЯ…": [
+"◌ STARTING…",
+"◌ STARTET…"
+],
+"● РАБОТАЕТ": [
+"● RUNNING",
+"● AKTIV"
+],
+"○ ВЫКЛЮЧЕН": [
+"○ OFF",
+"○ AUS"
+],
+"Читаю описание…": [
+"Reading description…",
+"Lese Beschreibung…"
+],
+"Настройки": [
+"Settings",
+"Einstellungen"
+],
+"Лог": [
+"Log",
+"Protokoll"
+],
+"Лог скопирован в буфер обмена": [
+"Log copied to clipboard",
+"Protokoll in die Zwischenablage kopiert"
+],
+"Не удалось собрать лог: ": [
+"Could not collect log: ",
+"Protokoll konnte nicht erstellt werden: "
+],
+"Удалить": [
+"Delete",
+"Löschen"
+],
+"Удалить плагин": [
+"Delete plugin",
+"Plugin löschen"
+],
+"Удалить «": [
+"Delete «",
+"Löschen «"
+],
+"Внимание": [
+"Warning",
+"Achtung"
+],
+"Включить": [
+"Enable",
+"Aktivieren"
+],
+"Сервис перевода чатов": [
+"Chat translation service",
+"Übersetzungsdienst für Chats"
+],
+"ключ или ключ:регион": [
+"key or key:region",
+"Schlüssel oder Schlüssel:Region"
+],
+"Ключ Azure Translator": [
+"Azure Translator key",
+"Azure-Translator-Schlüssel"
+],
+"Вышло обновление ": [
+"Update available: ",
+"Update verfügbar: "
+],
+"Скачать новую версию MataGram?": [
+"Download the new MataGram version?",
+"Neue MataGram-Version herunterladen?"
+],
+"Скачать": [
+"Download",
+"Herunterladen"
+],
+"Позже": [
+"Later",
+"Später"
+],
+"Контент-креатор MataGram": [
+"MataGram content creator",
+"MataGram Content Creator"
+],
+"Это пользователь MataGram❤️": [
+"This is a MataGram user❤️",
+"Das ist ein MataGram-Nutzer❤️"
+],
+"видео больше 50 МБ": [
+"video is larger than 50 MB",
+"Video ist größer als 50 MB"
+],
+"видео больше 720p, уменьши разрешение": [
+"video is above 720p, lower the resolution",
+"Video ist über 720p, verringere die Auflösung"
+],
+"не удалось сохранить": [
+"could not save",
+"Speichern fehlgeschlagen"
+],
+"Видеообои установлены": [
+"Video wallpaper set",
+"Video-Hintergrund festgelegt"
+],
+"Молоток разработчика": [
+"Developer hammer",
+"Entwickler-Hammer"
+],
+"Этот значок показывает, что пользователь участвует в разработке MataGram.": [
+"This badge shows that the user helps develop MataGram.",
+"Dieses Abzeichen zeigt, dass der Nutzer an MataGram mitentwickelt."
+],
+"Регистрация: 2025 или позже": [
+"Registered: 2025 or later",
+"Registriert: 2025 oder später"
+],
+"Регистрация: ≈ ": [
+"Registered: ≈ ",
+"Registriert: ≈ "
+],
+" г.": [
+" .",
+" ."
+],
+"Как в Telegram": [
+"As in Telegram",
+"Wie in Telegram"
+],
+"Новости": [
+"News",
+"Neuigkeiten"
+],
+"Контакты": [
+"Contacts",
+"Kontakte"
+],
+"Всегда": [
+"Always",
+"Immer"
+],
+"Никогда": [
+"Never",
+"Nie"
+],
+"Слабо": [
+"Weak",
+"Schwach"
+],
+"Обычно": [
+"Normal",
+"Normal"
+],
+"Сильно": [
+"Strong",
+"Stark"
+],
+"Макс": [
+"Max",
+"Max"
+],
+"Перезапусти приложение": [
+"Restart the app",
+"Starte die App neu"
+],
+"Отправка и листание": [
+"Sending and scrolling",
+"Senden und Blättern"
+],
+"Текст и перевод": [
+"Text and translation",
+"Text und Übersetzung"
+],
+"Профиль и статус": [
+"Profile and status",
+"Profil und Status"
+],
+"Числа, время, уведомления": [
+"Numbers, time, notifications",
+"Zahlen, Zeit, Mitteilungen"
+],
+"Инструменты": [
+"Tools",
+"Werkzeuge"
+],
+"Индикаторы загрузки": [
+"Loading indicators",
+"Ladeanzeigen"
+],
+"Стиль слайдера": [
+"Slider style",
+"Schieberegler-Stil"
+],
+"Плеер": [
+"Player",
+"Player"
+],
+"Нижняя панель навигации": [
+"Bottom navigation bar",
+"Untere Navigationsleiste"
+],
+"Панель ввода": [
+"Input panel",
+"Eingabeleiste"
+],
+"Голосовые сообщения": [
+"Voice messages",
+"Sprachnachrichten"
+],
+"Цвета под обои (Material You)": [
+"Wallpaper colors (Material You)",
+"Farben vom Hintergrund (Material You)"
+],
+"Пожаловаться": [
+"Report",
+"Melden"
+],
+"Меню сообщения  ": [
+"Message menu  ",
+"Nachrichtenmenü  "
+],
+"Вкладка в панели": [
+"Tab in the bar",
+"Tab in der Leiste"
+],
+"Планшетный режим": [
+"Tablet mode",
+"Tablet-Modus"
+],
+"Жест «назад»": [
+"Back gesture",
+"Zurück-Geste"
+],
+"Нужен Android 12 или новее": [
+"Requires Android 12 or newer",
+"Android 12 oder neuer erforderlich"
+],
+"Сообщения": [
+"Messages",
+"Nachrichten"
+],
+"Фото и видео": [
+"Photos and videos",
+"Fotos und Videos"
+],
+"Подтверждать отправку": [
+"Confirm sending",
+"Senden bestätigen"
+],
+"Стикеры и GIF": [
+"Stickers and GIFs",
+"Sticker und GIFs"
+],
+"Прослушать сначала": [
+"Listen first",
+"Erst anhören"
+],
+"Голосовые и кружки": [
+"Voice and video messages",
+"Sprach- und Videonachrichten"
+],
+"Задняя камера": [
+"Rear camera",
+"Rückkamera"
+],
+"Кружки с основной камеры": [
+"Video messages use main camera",
+"Videonachrichten mit Hauptkamera"
+],
+"Не листать каналы": [
+"Don't flip channels",
+"Nicht zum nächsten Kanal"
+],
+"Без перехода свайпом вверх": [
+"No swipe up to the next one",
+"Kein Wechsel durch Hochwischen"
+],
+"Фильтр Zalgo": [
+"Zalgo filter",
+"Zalgo-Filter"
+],
+"Убирает искажения текста": [
+"Removes text distortion",
+"Entfernt Textverzerrungen"
+],
+"Кнопка «Перевести»": [
+"«Translate» button",
+"«Übersetzen»-Taste"
+],
+"В меню сообщения": [
+"In the message menu",
+"Im Nachrichtenmenü"
+],
+"Переводить чаты": [
+"Translate chats",
+"Chats übersetzen"
+],
+"Все сообщения в чате": [
+"All messages in the chat",
+"Alle Nachrichten im Chat"
+],
+"Сервис перевода": [
+"Translation service",
+"Übersetzungsdienst"
+],
+"Время онлайна": [
+"Last seen time",
+"Online-Zeit"
+],
+"был(а) 5 минут назад": [
+"seen 5 minutes ago",
+"vor 5 Minuten online"
+],
+"Вычисления": [
+"Calculations",
+"Berechnungen"
+],
+"Мой значок": [
+"My badge",
+"Mein Abzeichen"
+],
+"Виден в MataGram": [
+"Visible in MataGram",
+"In MataGram sichtbar"
+],
+"Подтверждения, камера, каналы": [
+"Confirmations, camera, channels",
+"Bestätigungen, Kamera, Kanäle"
+],
+"Перевод чатов, фильтр Zalgo": [
+"Chat translation, Zalgo filter",
+"Chat-Übersetzung, Zalgo-Filter"
+],
+"Онлайн, ID, значок": [
+"Online, ID, badge",
+"Online, ID, Abzeichen"
+],
+"Форматы и перемотка": [
+"Formats and seeking",
+"Formate und Spulen"
+],
+"ИИ, вычисления, загрузка, бэкап": [
+"AI, calculations, downloads, backup",
+"KI, Rechnen, Downloads, Sicherung"
+],
+"После примера поставь «=» и пробел.\\n\\n(120 + 80) / 4\\n√144 + 2^3\\n2300 - 15%\\n12% от 1200\\n300к / 12\\nhex(255)\\n\\n100€\\n100 долларов в евро\\n\\n10 миль\\n5 кг в фунтах\\n90 мин\\n\\n18:00 utc\\n12:00 в токио\\nсейчас в нью-йорке\\n\\nУдаление сразу после вставки убирает результат.": [
+"After an example type «=» and space.\\n\\n(120 + 80) / 4\\n√144 + 2^3\\n2300 - 15%\\nhex(255)\\n\\n100€\\n18:00 utc\\n\\nCurrency, unit and city words are currently recognized in Russian only. Deleting right after insertion removes the result.",
+"Nach dem Beispiel «=» und Leertaste tippen.\\n\\n(120 + 80) / 4\\n√144 + 2^3\\n2300 - 15%\\nhex(255)\\n\\n100€\\n18:00 utc\\n\\nWörter für Währungen, Einheiten und Städte werden derzeit nur auf Russisch erkannt. Sofortiges Löschen entfernt das Ergebnis."
+],
+"Нужен Android 13 или новее": [
+"Requires Android 13 or newer",
+"Android 13 oder neuer erforderlich"
+],
+"Включено": [
+"On",
+"An"
+],
+"Прозрачнее": [
+"Clearer",
+"Klarer"
+],
+"Плотнее": [
+"Denser",
+"Dichter"
+],
+"Жидкое стекло": [
+"Liquid glass",
+"Flüssigglas"
+],
+"Размытие": [
+"Blur",
+"Unschärfe"
+],
+"Преломление: ": [
+"Refraction: ",
+"Lichtbrechung: "
+],
+"Толщина стекла: ": [
+"Glass thickness: ",
+"Glasdicke: "
+],
+"Прозрачность: ": [
+"Transparency: ",
+"Transparenz: "
+],
+"Линза в нижней панели": [
+"Lens in the bottom bar",
+"Linse in der unteren Leiste"
+],
+"Меню как на iOS": [
+"iOS-style menu",
+"Menü wie bei iOS"
+],
+"Значки справа": [
+"Icons on the right",
+"Symbole rechts"
+],
+"Пружинные переходы": [
+"Spring transitions",
+"Federnde Übergänge"
+],
+"Как на iOS": [
+"Like on iOS",
+"Wie bei iOS"
+]
+}
